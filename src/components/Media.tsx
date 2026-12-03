@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { open as openModal } from '../state/modals'
+import { AudioPlayer } from './AudioPlayer'
 
 /** An attachment shown on a page: image, drawing, audio, video or a plain file. */
 export function Media({ pageId, path, kind, url, selected }: { pageId: string; path: string; kind: string; url: string; selected?: boolean }) {
@@ -16,7 +17,7 @@ export function Media({ pageId, path, kind, url, selected }: { pageId: string; p
     <figure className={'blk ' + kind + (selected ? ' sel' : '')} contentEditable={false} data-media={kind}>
       {kind === 'image' && <img src={src} alt={name} loading="lazy" />}
       {kind === 'drawing' && <img src={src} alt={t('media.drawing')} loading="lazy" onDoubleClick={editDrawing} title={t('attach.drawingTitle')} />}
-      {kind === 'audio' && <audio src={src} controls preload="metadata" />}
+      {kind === 'audio' && <AudioPlayer src={src} label={name} />}
       {kind === 'video' && <video src={src} controls preload="metadata" />}
       <figcaption className="cap blk-sel">
         <span>{kind !== 'file' ? t('media.' + kind) : '📎'}</span>

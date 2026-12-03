@@ -311,7 +311,12 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       const { $from } = ed.state.selection
       const pos = $from.depth >= 1 ? $from.after(1) : ed.state.doc.content.size
       ed.chain().insertContentAt(pos, nodes).run()
-    } else ed.chain().focus().insertContent(nodes).run()
+    } else {
+      // a block inserted at the cursor would stay selected and the next insert would replace it:
+      // continue in a fresh paragraph after it (empty paragraphs are not written to the file)
+      const block = nodes.some((n) => !ed.schema.nodes[n.type]?.isInline)
+      ed.chain().focus().insertContent(block ? [...nodes, { type: 'paragraph' }] : nodes).run()
+    }
   }
 
   async function insertFile(f: File) {

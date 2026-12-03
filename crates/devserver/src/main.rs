@@ -8,7 +8,6 @@
 use muistikartta_core::Api;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;

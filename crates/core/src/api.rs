@@ -46,6 +46,7 @@ pub fn mime_of(path: &str) -> &'static str {
         "svg" => "image/svg+xml",
         "m4a" => "audio/mp4",
         "opus" | "ogg" => "audio/ogg",
+        "weba" => "audio/webm",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
         "webm" => "video/webm",

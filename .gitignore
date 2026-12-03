@@ -22,3 +22,4 @@
 .DS_Store
 # local example vault created by `npm run sample`
 /example-vault*
+/public/excalidraw-assets

@@ -93,7 +93,7 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Poisto (alaosioineen / irrottaen, vain tästä kohdasta / kokonaan), roskakori, Kumoa
 
 ### 7. Liitteet
-- [ ] Kuvat (tiedosto, leikepöytä, raahaus), Excalidraw (.excalidraw.svg), äänen nauhoitus + aaltomuoto, video
+- [x] Kuvat (tiedosto, leikepöytä, raahaus), Excalidraw (.excalidraw.svg), äänen nauhoitus + aaltomuoto, video
 
 ### 8. Kartta
 - [ ] Neljä tilaa, viivat, korostus, deterministiset asettelut, Oma-tila + asettelu.json

@@ -44,14 +44,14 @@ const RE_DEF = /^ {0,3}\[(?:\^[^\]]+|[^\]]+)\]:/
 const RE_SETEXT = /^ {0,3}(=+|-+)[ \t]*$/
 
 export function isAttachmentTarget(t: string) {
-  return t.includes('/') || /\.(png|jpe?g|webp|gif|svg|m4a|opus|ogg|mp3|wav|webm|mp4|pdf)$/i.test(t)
+  return t.includes('/') || /\.(png|jpe?g|webp|gif|svg|m4a|opus|ogg|weba|mp3|wav|webm|mp4|pdf)$/i.test(t)
 }
 
 export function attachmentKind(p: string): 'image' | 'drawing' | 'audio' | 'video' | 'file' {
   const l = p.toLowerCase()
   if (l.endsWith('.excalidraw.svg')) return 'drawing'
   if (/\.(png|jpe?g|webp|gif|svg)$/.test(l)) return 'image'
-  if (/\.(m4a|opus|ogg|mp3|wav)$/.test(l)) return 'audio'
+  if (/\.(m4a|opus|ogg|weba|mp3|wav)$/.test(l)) return 'audio'
   if (/\.(mp4|webm)$/.test(l)) return 'video'
   return 'file'
 }

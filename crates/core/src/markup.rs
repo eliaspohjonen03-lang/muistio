@@ -47,7 +47,7 @@ pub fn attachment_kind(path: &str) -> Option<&'static str> {
         Some("drawing")
     } else if [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].iter().any(|e| l.ends_with(e)) {
         Some("image")
-    } else if [".m4a", ".opus", ".ogg", ".mp3", ".wav"].iter().any(|e| l.ends_with(e)) {
+    } else if [".m4a", ".opus", ".ogg", ".weba", ".mp3", ".wav"].iter().any(|e| l.ends_with(e)) {
         Some("audio")
     } else if [".mp4", ".webm"].iter().any(|e| l.ends_with(e)) {
         Some("video")

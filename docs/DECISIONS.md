@@ -36,3 +36,7 @@ Kirjaukset tilanteista, joita SPEC.md ei yksiselitteisesti ratkaise. Jokainen on
 24. **Puun raahaus** toimii hiirellä ja kynällä. Kosketusnäytöllä rivin pitkä painallus avaa valikon, jossa on Siirrä… (sivuhaku, jossa myös Ylimmälle tasolle), koska kosketusraahaus vierittäisi puuta.
 25. **Sivupuun + rivien välissä** luo sivun alemman rivin tasolle; haaran viimeisen rivin alla oleva + lisää haaran loppuun. Puu-näkymässä on samat plussat ja raahaus.
 26. **Sijoituskortin taso**: lähin väli korostuu, ja kortin vaakasijainti (18 px porras) valitsee tason välin mahdollisista tasoista (alemman rivin tasosta ylemmän rivin alaosioksi). Välin napautus käyttää alemman rivin tasoa.
+27. **Excalidraw-fontit** kopioidaan sovellukseen (`scripts/copy-assets.mjs`, ajetaan ennen kehityspalvelinta ja käännöstä). Kiinalais-japanilainen käsialafontti Xiaolai (13 Mt) jätetään pois; CSP estää sen lataamisen verkosta, joten näitä merkkejä piirroksissa näytetään järjestelmän fontilla.
+28. **Äänen nauhoitusmuoto** on `.m4a` (AAC), jos WebView tukee sitä (WebView2 tukee). Muuten käytetään Opusta (`.ogg` tai `.weba`). Molemmat näkyvät sivulla äänenä ja aaltomuotona.
+29. **Piirroksen tallennus**: koko Excalidraw-näkymä upotetaan samaan SVG-tiedostoon (`exportEmbedScene`), valkoisella taustalla, jotta piirros näkyy kuvana myös muissa ohjelmissa ja tummassa teemassa.
+30. **Käyttämättömät liitteet** jäävät `_liitteet`-kansioon, kun niiden merkintä poistetaan tekstistä. Niitä ei poisteta automaattisesti, koska tiedostoa ei saa hävittää.
