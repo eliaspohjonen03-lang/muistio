@@ -1,0 +1,491 @@
+// One page's text: read mode by default, double-click to edit, autosave.
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useEditor, EditorContent } from '@tiptap/react'
+import type { Editor } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
+import { Slice, Fragment } from '@tiptap/pm/model'
+import { api, blobToBase64, type PageData } from '../api'
+import { useStore, getState, setState, toast } from '../state/store'
+import { G } from '../state/graph'
+import { useT } from '../i18n'
+import { open as openModal } from '../state/modals'
+import { openFrom, reloadGraph, t as tt, createPage } from '../state/actions'
+import { buildExtensions, type EdHooks } from './extensions'
+import { parseMarkdown, serializeMarkdown, serializeBlock, type MdMeta, type PMNode, type Resolver } from './markdown'
+import { EdCtx, register, setActive, getActive, type Entry, type EdActions } from './registry'
+
+export function resolver(): Resolver {
+  const s = getState()
+  const g = new G(s.graph, s.theme)
+  return { title: (id) => (g.has(id) ? g.title(id) : null), byTitle: (t) => g.byTitle(t) }
+}
+
+/** Removes source-tracking attributes (for pasted or generated content). */
+export function stripMd(n: PMNode): PMNode {
+  const out: PMNode = { ...n }
+  if (n.attrs) {
+    const { md, mdi, canon, ...rest } = n.attrs
+    void md, mdi, canon
+    out.attrs = rest
+  }
+  if (n.content) out.content = n.content.map(stripMd)
+  return out
+}
+
+/** Links, subpages, tags and attachments of a document – the parts the page graph depends on. */
+function signature(doc: PMNode): string {
+  const acc: string[] = []
+  const walk = (n: PMNode) => {
+    if (n.type === 'wikiLink' || n.type === 'inlineEmbed' || n.type === 'embedBlock') acc.push(n.type[0] + (n.attrs?.id ?? n.attrs?.raw))
+    else if (n.type === 'tag') acc.push('#' + n.attrs?.name)
+    else if (n.type === 'attachment' || n.type === 'inlineAttachment') acc.push('@' + n.attrs?.path)
+    n.content?.forEach(walk)
+  }
+  walk(doc)
+  return acc.join('\u0000')
+}
+
+/** Converts parsed JSON into schema nodes; blocks the schema rejects stay as raw source. */
+function toDoc(editor: Editor, doc: PMNode) {
+  const nodes = (doc.content ?? []).map((b) => {
+    try {
+      const n = editor.schema.nodeFromJSON(b)
+      n.check()
+      return n
+    } catch {
+      const md = b.attrs?.md ?? serializeBlock(b)
+      return editor.schema.nodeFromJSON({ type: 'rawBlock', attrs: { md: b.attrs?.md ?? null, mdi: b.attrs?.mdi ?? null }, content: md ? [{ type: 'text', text: md }] : undefined })
+    }
+  })
+  return Fragment.fromArray(nodes.length ? nodes : [editor.schema.nodes.paragraph.create()])
+}
+
+function pickTitle(s: string) {
+  const first = s.split('\n').find((l) => l.trim()) ?? ''
+  return first.replace(/^#+\s*/, '').replace(/^[-*+]\s+|^\d+[.)]\s+/, '').trim()
+}
+
+export function PageEditor({ id, nested, onReady }: { id: string; nested?: boolean; onReady?: (e: Entry) => void }) {
+  const ctx = useContext(EdCtx)
+  const t = useT()
+  const graphVer = useStore((s) => s.graphVer)
+  const [data, setData] = useState<PageData | null>(null)
+  const [editing, setEditing] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const st = useRef({ hash: '', saved: '', meta: null as MdMeta | null, timer: 0 as any, saving: null as Promise<void> | null, sig: '', loaded: false, dirty: false, editing: false })
+  const hooksRef = useRef<EdHooks | null>(null)
+  const entryRef = useRef<Entry | null>(null)
+
+  const editor = useEditor(
+    {
+      extensions: buildExtensions(
+        () => hooksRef.current,
+        () => (st.current.editing ? tt('pages.editHint') : tt('pages.emptyHint')),
+      ),
+      editable: false,
+      immediatelyRender: true,
+      shouldRerenderOnTransaction: false,
+      editorProps: {
+        attributes: { 'aria-label': id, spellcheck: 'true' },
+        clipboardTextSerializer: (slice) => {
+          const json = { type: 'doc', content: (slice.content.toJSON() as PMNode[]) ?? [] }
+          return serializeMarkdown(stripMd(json), null, resolver()).replace(/\n$/, '')
+        },
+        handlePaste: (view, ev) => {
+          const cd = ev.clipboardData
+          if (!cd) return false
+          const files = Array.from(cd.files ?? [])
+          if (files.length && files.every((f) => /^(image|audio|video)\//.test(f.type))) {
+            ev.preventDefault()
+            files.forEach((f) => insertFile(f))
+            return true
+          }
+          if (cd.types.includes('text/html') || !cd.types.includes('text/plain')) return false
+          const text = cd.getData('text/plain')
+          if (!/[\n#*_`\[\]>|=~]/.test(text)) return false
+          const { doc } = parseMarkdown(text, resolver())
+          const json = stripMd(doc)
+          try {
+            const frag = Fragment.fromArray((json.content ?? []).map((b) => view.state.schema.nodeFromJSON(b)))
+            const single = frag.childCount === 1 && frag.firstChild!.type.name === 'paragraph'
+            const slice = single ? new Slice(frag.firstChild!.content, 0, 0) : new Slice(frag, 1, 1)
+            view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView())
+            return true
+          } catch {
+            return false
+          }
+        },
+        handleDrop: (_view, ev) => {
+          const files = Array.from((ev as DragEvent).dataTransfer?.files ?? [])
+          if (!files.length) return false
+          ev.preventDefault()
+          files.forEach((f) => insertFile(f))
+          return true
+        },
+      },
+      onUpdate: () => {
+        if (!st.current.loaded) return
+        st.current.dirty = true
+        clearTimeout(st.current.timer)
+        st.current.timer = setTimeout(() => flush(), 500)
+      },
+    },
+    [id],
+  )
+
+  // ------------------------------------------------------------ load / reload
+  const apply = (d: PageData) => {
+    if (!editor || editor.isDestroyed) return
+    const R = resolver()
+    const { doc, meta } = parseMarkdown(d.body, R)
+    const frag = toDoc(editor, doc)
+    const tr = editor.state.tr.replaceWith(0, editor.state.doc.content.size, frag)
+    tr.setMeta('addToHistory', false).setMeta('preventUpdate', true)
+    const sel = editor.state.selection.from
+    editor.view.dispatch(tr)
+    if (editor.isEditable) {
+      try {
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(Math.min(sel, editor.state.doc.content.size)))).setMeta('addToHistory', false))
+      } catch {
+        /* selection is a convenience only */
+      }
+    }
+    const canon: (string | null)[] = []
+    for (const b of (editor.getJSON().content ?? []) as PMNode[]) if (typeof b.attrs?.mdi === 'number') canon[b.attrs.mdi] = serializeBlock(b, R)
+    meta.canon = canon
+    st.current.meta = meta
+    st.current.hash = d.hash
+    st.current.saved = d.body
+    st.current.sig = signature(editor.getJSON() as PMNode)
+    st.current.loaded = true
+    st.current.dirty = false
+    setData(d)
+  }
+
+  useEffect(() => {
+    let live = true
+    st.current.loaded = false
+    api
+      .page(id)
+      .then((d) => live && apply(d))
+      .catch((e) => toast(tt('common.error', { msg: String(e?.message ?? e) })))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, id])
+
+  // the graph changed: text may have been changed by the app (rename, new subpage …) or on disk
+  useEffect(() => {
+    if (!st.current.loaded || st.current.dirty || st.current.saving) return
+    let live = true
+    api
+      .page(id)
+      .then((d) => {
+        if (!live || st.current.dirty || st.current.saving) return
+        if (d.hash === st.current.hash) return
+        if (d.body === st.current.saved) {
+          st.current.hash = d.hash
+          setData(d)
+        } else apply(d)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graphVer])
+
+  // ------------------------------------------------------------ saving
+  const flush = async (): Promise<void> => {
+    const s = st.current
+    clearTimeout(s.timer)
+    if (s.saving) await s.saving
+    if (!editor || editor.isDestroyed || !s.loaded || data?.broken || s.meta === null) return
+    const json = editor.getJSON() as PMNode
+    const body = serializeMarkdown(json, s.meta, resolver())
+    if (body === s.saved) {
+      s.dirty = false
+      return
+    }
+    const run = async () => {
+      try {
+        const r = await api.save(id, body, s.hash)
+        if (r.conflict !== null && r.conflict !== undefined) {
+          const v = await openModal<'mine' | 'disk' | null>({ kind: 'conflict', id, mine: body, disk: r.conflict })
+          if (v === 'mine') {
+            const r2 = await api.forceSave(id, body)
+            s.hash = r2.hash
+            s.saved = body
+            await reloadGraph()
+          } else if (v === 'disk') {
+            const d = await api.page(id)
+            s.saving = null
+            apply(d)
+            await reloadGraph()
+          }
+          return
+        }
+        s.hash = r.hash
+        s.saved = body
+        const sig = signature(json)
+        if (r.detached?.length) {
+          toast(tt('pages.detached'), {
+            label: tt('common.undo'),
+            run: async () => {
+              await flush()
+              for (const c of r.detached) await api.attach(id, c)
+              await reloadGraph()
+            },
+          })
+        }
+        if (sig !== s.sig || r.detached?.length) {
+          s.sig = sig
+          await reloadGraph()
+        }
+      } catch (e: any) {
+        toast(tt('common.error', { msg: String(e?.message ?? e) }))
+      }
+    }
+    s.saving = run()
+    await s.saving
+    s.saving = null
+    if (!editor.isDestroyed && s.meta) s.dirty = serializeMarkdown(editor.getJSON() as PMNode, s.meta, resolver()) !== s.saved
+  }
+
+  // ------------------------------------------------------------ editing mode
+  const startEdit = (x?: number, y?: number) => {
+    if (!editor || data?.broken || st.current.editing) return
+    st.current.editing = true
+    editor.setEditable(true)
+    setEditing(true)
+    if (entryRef.current) setActive(ctx.paneKey, entryRef.current)
+    let pos: number | null = null
+    if (x !== undefined && y !== undefined) pos = editor.view.posAtCoords({ left: x, top: y })?.pos ?? null
+    if (pos !== null) editor.chain().setTextSelection(pos).focus().run()
+    else editor.commands.focus('end')
+  }
+  const endEdit = () => {
+    if (!editor || !st.current.editing) return
+    st.current.editing = false
+    editor.setEditable(false)
+    setEditing(false)
+    if (getActive(ctx.paneKey) === entryRef.current) setActive(ctx.paneKey, null)
+    flush()
+  }
+
+  useEffect(() => {
+    if (!editing) return
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as HTMLElement
+      if (!el.isConnected) return
+      if (el.closest('.etb, .modal, .ctxmenu, .toasts, .pban')) return
+      const ed = el.closest('.ed')
+      if (ed === rootRef.current) return
+      endEdit()
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing])
+
+  // save on unmount / page close
+  useEffect(() => {
+    return () => {
+      flush()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor])
+
+  // ------------------------------------------------------------ inserting
+  const insertNodes = (nodes: PMNode[], atEndOfBlock = false) => {
+    if (!editor) return
+    const ed = editor
+    if (atEndOfBlock) {
+      const { $from } = ed.state.selection
+      const pos = $from.depth >= 1 ? $from.after(1) : ed.state.doc.content.size
+      ed.chain().insertContentAt(pos, nodes).run()
+    } else ed.chain().focus().insertContent(nodes).run()
+  }
+
+  async function insertFile(f: File) {
+    const kind = f.type.split('/')[0]
+    try {
+      await flush()
+      const { path } = await api.addAttachment(id, f.name || `${kind}.${f.type.split('/')[1] ?? 'bin'}`, await blobToBase64(f))
+      insertNodes([{ type: 'attachment', attrs: { path } }], !editor?.isEditable)
+      if (!editor?.isEditable) await flush()
+    } catch (e: any) {
+      toast(tt('common.error', { msg: String(e?.message ?? e) }))
+    }
+  }
+
+  const pickFile = (accept: string) =>
+    new Promise<File | null>((res) => {
+      const inp = document.createElement('input')
+      inp.type = 'file'
+      inp.accept = accept
+      inp.onchange = () => res(inp.files?.[0] ?? null)
+      inp.click()
+    })
+
+  const actions: EdActions = {
+    pick: (kind) => hooksRef.current?.onPick(kind, editor!),
+    tag: async () => {
+      const v = await openModal<string | null>({ kind: 'prompt', title: tt('toolbar.tag'), label: tt('toolbar.tag'), value: '' })
+      const name = (v ?? '').replace(/^#/, '').trim().replace(/\s+/g, '-')
+      if (!name || !/\p{L}/u.test(name)) return
+      editor?.chain().focus().insertContent([{ type: 'tag', attrs: { name } }, { type: 'text', text: ' ' }]).run()
+    },
+    webLink: () => hooksRef.current?.onWebLink(editor!),
+    subpage: async () => {
+      if (!editor) return
+      await flush()
+      const sid = await createPage({ title: tt('common.newSubpage'), parent: id, embed: false })
+      if (!sid) return
+      insertNodes([{ type: 'embedBlock', attrs: { id: sid, label: tt('common.newSubpage') } }], true)
+      await flush()
+      await reloadGraph()
+      openFrom(ctx.paneIndex, sid, 'sub', true)
+    },
+    fromSelection: async () => {
+      if (!editor) return
+      const { from, to, empty } = editor.state.selection
+      if (empty) {
+        toast(tt('toolbar.selectFirst'))
+        return
+      }
+      const slice = editor.state.doc.slice(from, to)
+      const json = stripMd({ type: 'doc', content: (slice.content.toJSON() as PMNode[]) ?? [] })
+      // inline selection: wrap into a paragraph
+      if (json.content?.length && editor.schema.nodes[json.content[0].type]?.isInline) json.content = [{ type: 'paragraph', content: json.content }]
+      const md = serializeMarkdown(json, null, resolver()).trim()
+      const lines = md.split('\n')
+      let title = pickTitle(md)
+      let body: string
+      if (title.length > 50) {
+        title = title.slice(0, 50).replace(/\s+\S*$/, '') || title.slice(0, 50)
+        body = md
+      } else {
+        const k = lines.findIndex((l) => l.trim())
+        body = lines.slice(k + 1).join('\n').trim()
+      }
+      await flush()
+      const sid = await createPage({ title: title || tt('common.newSubpage'), parent: id, embed: false, body: body ? body + '\n' : '' })
+      if (!sid) return
+      editor.chain().focus().deleteRange({ from, to }).insertContent({ type: 'embedBlock', attrs: { id: sid, label: title } }).run()
+      await flush()
+      await reloadGraph()
+      openFrom(ctx.paneIndex, sid, 'sub', true)
+    },
+    media: async (kind) => {
+      if (!editor) return
+      if (kind === 'image' || kind === 'video') {
+        const f = await pickFile(kind === 'image' ? 'image/*' : 'video/mp4,video/webm')
+        if (f) await insertFile(f)
+        return
+      }
+      await flush()
+      const r = await openModal<{ path: string } | null>(kind === 'drawing' ? { kind: 'drawing', pageId: id, path: null } : { kind: 'audio', pageId: id })
+      if (r?.path) {
+        insertNodes([{ type: 'attachment', attrs: { path: r.path } }], !editor.isEditable)
+        await flush()
+      }
+    },
+    done: () => endEdit(),
+  }
+
+  hooksRef.current = {
+    onPick: async (kind, ed) => {
+      const r = await openModal<{ id?: string; create?: string } | null>({ kind: 'picker', mode: kind, host: id })
+      ed.commands.focus()
+      if (!r) return
+      let target = r.id ?? null
+      let label = target ? new G(getState().graph, getState().theme).title(target) : r.create ?? ''
+      if (!target && r.create) {
+        await flush()
+        target = await createPage(kind === 'inline' ? { title: r.create, parent: id, embed: false } : { title: r.create })
+        label = r.create
+      }
+      if (!target) return
+      ed.chain()
+        .focus()
+        .insertContent([{ type: kind === 'inline' ? 'inlineEmbed' : 'wikiLink', attrs: { id: target, label } }, { type: 'text', text: ' ' }])
+        .run()
+      await flush()
+    },
+    onNavigate: async (kind, value, _el, pos) => {
+      if (kind === 'page') openFrom(ctx.paneIndex, value, 'link')
+      else if (kind === 'tag') setState({ query: '#' + value, view: 'search' })
+      else {
+        const nid = await createPage({ title: value || tt('common.untitled') })
+        if (!nid || !editor) return
+        if (pos !== null) {
+          const n = editor.state.doc.nodeAt(pos)
+          if (n) editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, id: nid, raw: null, label: value }))
+          await flush()
+        }
+        openFrom(ctx.paneIndex, nid, 'link', true)
+      }
+    },
+    onWebLink: async (ed) => {
+      const prev = ed.getAttributes('link').href ?? ''
+      const v = await openModal<string | null>({ kind: 'prompt', title: tt('toolbar.webLink'), label: tt('toolbar.url'), value: prev || 'https://' })
+      ed.commands.focus()
+      if (v === null) return
+      const href = v.trim()
+      if (!href || href === 'https://') {
+        ed.chain().focus().extendMarkRange('link').unsetLink().run()
+        return
+      }
+      if (ed.state.selection.empty && !ed.isActive('link')) ed.chain().focus().insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run()
+      else ed.chain().focus().extendMarkRange('link').setLink({ href }).run()
+    },
+    onEscape: () => endEdit(),
+  }
+
+  // registry entry (for flushAll and the pane toolbar)
+  useEffect(() => {
+    if (!editor) return
+    const e: Entry = { id, paneKey: ctx.paneKey, editor, flush, actions }
+    entryRef.current = e
+    onReady?.(e)
+    return register(e)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, id, ctx.paneKey])
+  // keep closures fresh
+  if (entryRef.current) {
+    entryRef.current.flush = flush
+    entryRef.current.actions = actions
+  }
+
+  const value = useMemo(() => ({ ...ctx, pageId: id, path: ctx.path || id }), [ctx, id])
+
+  return (
+    <EdCtx.Provider value={value}>
+      <div
+        className={'ed' + (editing ? ' editing' : '') + (nested ? ' nested' : '')}
+        ref={rootRef}
+        data-page={id}
+        onDoubleClick={(e) => {
+          const el = e.target as HTMLElement
+          if (el.closest('.ed') !== rootRef.current) return
+          if (el.closest('.subh, button, a, .blk')) return
+          e.stopPropagation()
+          startEdit(e.clientX, e.clientY)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && editing) {
+            e.stopPropagation()
+            endEdit()
+          }
+        }}
+      >
+        {data?.broken && <div className="warn">{t('pages.brokenWarn', { msg: data.broken })}</div>}
+        <EditorContent editor={editor} />
+      </div>
+    </EdCtx.Provider>
+  )
+}
+
+export type { Editor }

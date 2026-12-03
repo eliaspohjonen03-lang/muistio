@@ -71,7 +71,7 @@
     "disk": "On disk",
     "missingLink": "Page does not exist – click to create",
     "pathRoot": "Top level",
-    "showSpine": "Show {title}"
+    "showSpine": "Show {title}", "find": "Find on page", "findPrev": "Previous", "findNext": "Next"
   },
   "conn": {
     "title": "Connections",

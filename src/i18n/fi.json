@@ -27,7 +27,7 @@
     "conflictTitle": "Sivua on muutettu toisella ohjelmalla",
     "conflictText": "Tiedosto muuttui levyllä, kun muokkasit sitä. Valitse kumpi versio jää voimaan. Toinen versio säilyy versiohistoriassa.",
     "keepMine": "Pidä minun versioni", "takeDisk": "Ota levyn versio", "mine": "Minun versioni", "disk": "Levyllä",
-    "missingLink": "Sivua ei ole – klikkaa luodaksesi", "pathRoot": "Ylin taso", "showSpine": "Näytä {title}"
+    "missingLink": "Sivua ei ole – klikkaa luodaksesi", "pathRoot": "Ylin taso", "showSpine": "Näytä {title}", "find": "Etsi sivulta", "findPrev": "Edellinen", "findNext": "Seuraava"
   },
   "conn": {
     "title": "Yhteydet", "parents": "Yläsivut", "linksOut": "Viittaa", "backlinks": "Viittaukset tänne", "siblings": "Sisarsivut",

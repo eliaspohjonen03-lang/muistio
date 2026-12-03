@@ -25,4 +25,11 @@ Kirjaukset tilanteista, joita SPEC.md ei yksiselitteisesti ratkaise. Jokainen on
 
 ## Käyttöliittymä
 
-(Lisätään vaiheiden edetessä.)
+16. **Lähdetekstin säilytys editorissa.** Jokainen ylimmän tason lohko muistaa alkuperäisen lähdetekstinsä ja sen kanonisen muodon latausajankohtana. Tallennettaessa muuttumaton lohko kirjoitetaan alkuperäisenä ja koskemattomien naapurilohkojen väliset tyhjät rivit säilyvät. Näin muokkaus koskee vain muutettuja lohkoja, ja sivu, jota ei muokata, ei koskaan tallennu (tallennus tapahtuu vain, jos teksti eroaa levyllä olevasta).
+17. **Tuntematon Markdown** (HTML, alaviitteet, viitemäärittelyt, setext-otsikot, sisennetty koodi, epätavalliset rakenteet) näytetään ja muokataan raakatekstilohkona, joka kirjoitetaan sellaisenaan takaisin.
+18. **Rivinvaihto kappaleen sisällä** (Shift+Enter) tallennetaan pelkkänä rivinvaihtona, ja sovellus näyttää sen rivinvaihtona. Muut ohjelmat voivat näyttää sen välilyöntinä; teksti ei silti katoa.
+19. **`[[` ja `![[` avaavat sivuhaun ikkunana** kursorin kohdalle lisättävää linkkiä varten. Valmiiksi kirjoitettu tai liitetty `[[Nimi]]` muuttuu linkiksi liitettäessä Markdown-tekstinä.
+20. **Linkin klikkaus muokkaustilassa** siirtää kursorin; navigointi tapahtuu lukutilassa yhdellä klikkauksella tai muokkaustilassa Ctrl+klikkauksella. Näin linkin keskeltä voi muokata tekstiä.
+21. **Sisäkkäiset listat** kirjoitetaan sisennettynä kohdan tekstin alkuun (CommonMark), esim. `1. eka` → `   a. ali`.
+22. **Haku sivulta (Ctrl+F)** käyttää selaimen tekstihakua; osumat korostetaan valintana.
+23. **Yhteydet-paneelin "Haaran väri"** -kohta on sijoitettu paneeliin, koska määrittely mainitsee värin vaihdon mutta ei sen paikkaa.

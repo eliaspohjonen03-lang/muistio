@@ -79,9 +79,9 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Siirto, kopio, kansion kopio, uusi, uudelleennimeys, poisto, muokkaus, rikkinäinen frontmatter + testit
 
 ### 4. Sivut-näkymä ja editori
-- [ ] Oma Markdown-jäsennin ↔ ProseMirror, lohkotason lähdetekstin säilytys
-- [ ] Lukutila, kaksoisklikkaus, työkalurivi, pikanäppäimet, listat, linkit, tagit
-- [ ] Rinnakkaiset sivut, yhdistävät viivat, pystypalkki, Yhteydet-paneeli
+- [x] Oma Markdown-jäsennin ↔ ProseMirror, lohkotason lähdetekstin säilytys
+- [x] Lukutila, kaksoisklikkaus, työkalurivi, pikanäppäimet, listat, linkit, tagit
+- [x] Rinnakkaiset sivut, yhdistävät viivat, pystypalkki, Yhteydet-paneeli
 
 ### 5. Alaosiot
 - [ ] Lohko- ja tekstin sisäiset alaosiot, avaus paikallaan (sisäkkäiset editorit)

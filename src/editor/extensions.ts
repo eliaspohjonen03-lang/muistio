@@ -1,0 +1,523 @@
+// TipTap schema for Muistikartta pages. Node and mark names match the JSON
+// produced by markdown.ts, so the parser output loads directly.
+import { Extension, Node, InputRule, mergeAttributes, type Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { Highlight } from '@tiptap/extension-highlight'
+import { TaskList, TaskItem, OrderedList } from '@tiptap/extension-list'
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table'
+import { Placeholder } from '@tiptap/extensions'
+import { ReactNodeViewRenderer } from '@tiptap/react'
+import type { NodeView } from '@tiptap/pm/view'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { getState, subscribe } from '../state/store'
+import { G } from '../state/graph'
+import { translate } from '../i18n'
+import { SubBlockView, AttachmentView } from './nodeviews'
+
+export interface EdHooks {
+  /** `[[` or `![[` typed: open the page picker and insert the result. */
+  onPick(kind: 'link' | 'inline', editor: Editor): void
+  /** link, tag or inline subpage clicked */
+  onNavigate(kind: 'page' | 'tag' | 'missing', value: string, el: HTMLElement, pos: number | null): void
+  onWebLink(editor: Editor): void
+  onEscape(): void
+}
+
+const TOP_BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule', 'table', 'embedBlock', 'attachment', 'rawBlock']
+
+/** Source-preservation attributes (see markdown.ts). Never rendered and not copied on split. */
+const MdAttrs = Extension.create({
+  name: 'mdAttrs',
+  addGlobalAttributes() {
+    return [
+      {
+        types: TOP_BLOCKS,
+        attributes: {
+          md: { default: null, rendered: false, keepOnSplit: false },
+          mdi: { default: null, rendered: false, keepOnSplit: false },
+          canon: { default: null, rendered: false, keepOnSplit: false },
+        },
+      },
+      { types: ['bulletList'], attributes: { marker: { default: '-', rendered: false } } },
+      { types: ['codeBlock'], attributes: { fence: { default: '```', rendered: false } } },
+      { types: ['horizontalRule'], attributes: { src: { default: '---', rendered: false } } },
+      {
+        types: ['tableCell', 'tableHeader'],
+        attributes: {
+          align: {
+            default: null,
+            parseHTML: (el) => (el as HTMLElement).style.textAlign || null,
+            renderHTML: (a) => (a.align ? { style: `text-align:${a.align}` } : {}),
+          },
+        },
+      },
+      { types: ['bold', 'italic'], attributes: { u: { default: null, rendered: false } } },
+      { types: ['link'], attributes: { auto: { default: null, rendered: false } } },
+    ]
+  },
+})
+
+const NEXT_LT: Record<string, string> = { n: 'a', a: 'r', r: 'n' }
+
+const MkOrderedList = OrderedList.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      listType: {
+        default: 'n',
+        parseHTML: (el) => el.getAttribute('data-lt') || 'n',
+        renderHTML: (a) => ({ 'data-lt': a.listType }),
+      },
+      delim: { default: '.', rendered: false },
+    }
+  },
+  addInputRules() {
+    const mk = (re: RegExp, lt: string) =>
+      new InputRule({
+        find: re,
+        handler: ({ state, range, match }) => {
+          const tr = state.tr.delete(range.from, range.to)
+          const $s = tr.doc.resolve(range.from)
+          const r = $s.blockRange()
+          if (!r) return
+          const start = lt === 'n' ? parseInt(match[1], 10) || 1 : lt === 'a' ? match[1].charCodeAt(0) - 96 : 1
+          tr.wrap(r, [{ type: this.type, attrs: { listType: lt, start } }, { type: state.schema.nodes.listItem }])
+        },
+      })
+    return [mk(/^(\d+)\.\s$/, 'n'), mk(/^([a-h])\.\s$/, 'a'), mk(/^(i)\.\s$/, 'r')]
+  },
+})
+
+/** Tab/Shift-Tab in lists with the numbering cycle 1. → a. → i. → 1. */
+const ListIndent = Extension.create({
+  name: 'listIndent',
+  priority: 200,
+  addKeyboardShortcuts() {
+    const sink = (ed: Editor) => {
+      const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
+      if (!item) return false
+      if (!ed.commands.sinkListItem(item)) return true
+      fixNested(ed)
+      return true
+    }
+    const lift = (ed: Editor) => {
+      const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
+      if (!item) return false
+      ed.commands.liftListItem(item)
+      return true
+    }
+    return {
+      Tab: ({ editor }) => sink(editor),
+      'Shift-Tab': ({ editor }) => lift(editor),
+    }
+  },
+})
+
+export function fixNested(ed: Editor) {
+  const { $from } = ed.state.selection
+  // innermost list and its parent list
+  let inner = -1
+  let outer = -1
+  for (let d = $from.depth; d > 0; d--) {
+    const n = $from.node(d)
+    if (n.type.name === 'orderedList' || n.type.name === 'bulletList') {
+      if (inner < 0) inner = d
+      else {
+        outer = d
+        break
+      }
+    }
+  }
+  if (inner < 0 || outer < 0) return
+  const iN = $from.node(inner)
+  const oN = $from.node(outer)
+  if (iN.type.name === 'orderedList' && oN.type.name === 'orderedList' && iN.attrs.listType === oN.attrs.listType) {
+    const pos = $from.before(inner)
+    ed.view.dispatch(ed.state.tr.setNodeMarkup(pos, undefined, { ...iN.attrs, listType: NEXT_LT[oN.attrs.listType] ?? 'n', start: 1 }))
+  }
+}
+
+/** Sets the list type of the list at the cursor (or wraps the block into one). */
+export function setListType(ed: Editor, lt: 'b' | 'n' | 'a' | 'r') {
+  const { $from } = ed.state.selection
+  let d = $from.depth
+  for (; d > 0; d--) {
+    const n = $from.node(d)
+    if (n.type.name === 'orderedList' || n.type.name === 'bulletList' || n.type.name === 'taskList') break
+  }
+  if (d <= 0) {
+    if (lt === 'b') ed.chain().focus().toggleBulletList().run()
+    else {
+      ed.chain().focus().toggleOrderedList().run()
+      setListType(ed, lt)
+    }
+    return
+  }
+  const node = $from.node(d)
+  const pos = $from.before(d)
+  if (lt === 'b') {
+    if (node.type.name !== 'bulletList') ed.chain().focus().toggleBulletList().run()
+    return
+  }
+  if (node.type.name === 'orderedList') {
+    ed.chain().focus().command(({ tr }) => {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, listType: lt, start: 1 })
+      return true
+    }).run()
+  } else {
+    ed.chain().focus().toggleOrderedList().run()
+    setListType(ed, lt)
+  }
+}
+
+// ---------------------------------------------------------------- inline atoms
+
+function g() {
+  const s = getState()
+  return new G(s.graph, s.theme)
+}
+
+/** A light DOM node view that follows the page graph (titles, colours, missing pages). */
+function liveView(node: PMNode, render: (el: HTMLElement, n: PMNode) => void, tag = 'a'): NodeView & { el: HTMLElement } {
+  const el = document.createElement(tag)
+  let cur = node
+  let lastVer = -1
+  const upd = () => {
+    const v = getState().graphVer
+    if (v === lastVer) return
+    lastVer = v
+    render(el, cur)
+  }
+  upd()
+  const unsub = subscribe(upd)
+  return {
+    el,
+    dom: el,
+    update(n: PMNode) {
+      if (n.type !== cur.type) return false
+      cur = n
+      lastVer = -1
+      upd()
+      return true
+    },
+    destroy() {
+      unsub()
+    },
+    ignoreMutation: () => true,
+  }
+}
+
+function titleOf(id: string | null, label: string | null, raw: string | null) {
+  const gr = g()
+  if (id && gr.has(id)) return gr.title(id)
+  return label ?? raw ?? id ?? ''
+}
+
+export const WikiLink = Node.create<{ hooks: () => EdHooks | null }>({
+  name: 'wikiLink',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addOptions() {
+    return { hooks: () => null }
+  },
+  addAttributes() {
+    return { id: { default: null }, label: { default: null }, raw: { default: null } }
+  },
+  parseHTML() {
+    return [{ tag: 'a[data-wl]', getAttrs: (el) => ({ id: (el as HTMLElement).getAttribute('data-wl') || null, label: (el as HTMLElement).textContent }) }]
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    return ['a', mergeAttributes(HTMLAttributes, { 'data-wl': node.attrs.id ?? '', class: 'wl' }), titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)]
+  },
+  renderText({ node }) {
+    return titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)
+  },
+  addNodeView() {
+    return ({ node, getPos }) => {
+      const v = liveView(node, (el, n) => {
+        const id = n.attrs.id as string | null
+        const known = !!id && g().has(id)
+        el.className = 'wl' + (known ? '' : ' miss')
+        el.textContent = titleOf(id, n.attrs.label, n.attrs.raw)
+        el.setAttribute('href', '#')
+        el.setAttribute('data-wl', id ?? '')
+        if (known) el.setAttribute('data-nav', id!)
+        else el.removeAttribute('data-nav')
+        el.title = known ? '' : translate(getState().lang, 'pages.missingLink')
+      })
+      v.el.addEventListener('click', (e) => {
+        e.preventDefault()
+        const ed = this.editor
+        if (ed.isEditable && !(e.ctrlKey || e.metaKey)) return
+        e.stopPropagation()
+        const n = ed.state.doc.nodeAt(typeof getPos === 'function' ? getPos() ?? 0 : 0)
+        const id = n?.attrs.id as string | null
+        const hooks = this.options.hooks()
+        if (!hooks) return
+        if (id && g().has(id)) hooks.onNavigate('page', id, v.el, null)
+        else hooks.onNavigate('missing', n?.attrs.label ?? n?.attrs.raw ?? id ?? '', v.el, typeof getPos === 'function' ? getPos() ?? null : null)
+      })
+      return v
+    }
+  },
+})
+
+export const InlineEmbed = Node.create<{ hooks: () => EdHooks | null }>({
+  name: 'inlineEmbed',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addOptions() {
+    return { hooks: () => null }
+  },
+  addAttributes() {
+    return { id: { default: null }, label: { default: null }, raw: { default: null } }
+  },
+  parseHTML() {
+    return [{ tag: 'a[data-ie]', getAttrs: (el) => ({ id: (el as HTMLElement).getAttribute('data-ie') || null, label: (el as HTMLElement).textContent }) }]
+  },
+  renderHTML({ node }) {
+    return ['a', { 'data-ie': node.attrs.id ?? '', class: 'ich' }, titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)]
+  },
+  renderText({ node }) {
+    return titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)
+  },
+  addNodeView() {
+    return ({ node, getPos }) => {
+      const v = liveView(node, (el, n) => {
+        const id = n.attrs.id as string | null
+        const gr = g()
+        el.className = 'ich'
+        el.textContent = titleOf(id, n.attrs.label, n.attrs.raw)
+        el.setAttribute('href', '#')
+        if (id && gr.has(id)) {
+          el.style.setProperty('--bc', gr.color(id))
+          el.setAttribute('data-nav', id)
+        }
+      })
+      v.el.addEventListener('click', (e) => {
+        e.preventDefault()
+        const ed = this.editor
+        if (ed.isEditable && !(e.ctrlKey || e.metaKey)) return
+        e.stopPropagation()
+        const n = ed.state.doc.nodeAt(typeof getPos === 'function' ? getPos() ?? 0 : 0)
+        const id = n?.attrs.id as string | null
+        const hooks = this.options.hooks()
+        if (id && g().has(id)) hooks?.onNavigate('page', id, v.el, null)
+        else hooks?.onNavigate('missing', n?.attrs.label ?? n?.attrs.raw ?? '', v.el, typeof getPos === 'function' ? getPos() ?? null : null)
+      })
+      return v
+    }
+  },
+})
+
+export const Tag = Node.create<{ hooks: () => EdHooks | null }>({
+  name: 'tag',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addOptions() {
+    return { hooks: () => null }
+  },
+  addAttributes() {
+    return { name: { default: '' } }
+  },
+  parseHTML() {
+    return [{ tag: 'a[data-tag]', getAttrs: (el) => ({ name: (el as HTMLElement).getAttribute('data-tag') }) }]
+  },
+  renderHTML({ node }) {
+    return ['a', { 'data-tag': node.attrs.name, class: 'tgl', href: '#' }, '#' + node.attrs.name]
+  },
+  renderText({ node }) {
+    return '#' + node.attrs.name
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const el = document.createElement('a')
+      el.className = 'tgl'
+      el.href = '#'
+      el.textContent = '#' + node.attrs.name
+      el.addEventListener('click', (e) => {
+        e.preventDefault()
+        if (this.editor.isEditable && !(e.ctrlKey || e.metaKey)) return
+        e.stopPropagation()
+        this.options.hooks()?.onNavigate('tag', node.attrs.name, el, null)
+      })
+      return { dom: el, ignoreMutation: () => true }
+    }
+  },
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /(?:^|[\s(\[])#([\p{L}\p{N}_-]*\p{L}[\p{L}\p{N}_-]*)\s$/u,
+        handler: ({ state, range, match }) => {
+          const name = match[1].replace(/[-_]+$/, '')
+          const lead = match[0].startsWith('#') ? 0 : 1
+          const trail = match[0].length - lead - 1 - match[1].length
+          const from = range.from + lead
+          state.tr.replaceWith(from, range.to, [this.type.create({ name }), state.schema.text(match[1].slice(name.length) + match[0].slice(match[0].length - trail))])
+        },
+      }),
+    ]
+  },
+})
+
+export const InlineAttachment = Node.create({
+  name: 'inlineAttachment',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes() {
+    return { path: { default: '' } }
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-att]', getAttrs: (el) => ({ path: (el as HTMLElement).getAttribute('data-att') }) }]
+  },
+  renderHTML({ node }) {
+    return ['span', { 'data-att': node.attrs.path, class: 'chip' }, '📎 ' + String(node.attrs.path).split('/').pop()]
+  },
+})
+
+// ---------------------------------------------------------------- blocks
+
+export const EmbedBlock = Node.create({
+  name: 'embedBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: false,
+  addAttributes() {
+    return { id: { default: null }, label: { default: null } }
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-embed]', getAttrs: (el) => ({ id: (el as HTMLElement).getAttribute('data-embed') }) }]
+  },
+  renderHTML({ node }) {
+    return ['div', { 'data-embed': node.attrs.id }, titleOf(node.attrs.id, node.attrs.label, null)]
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(SubBlockView, { stopEvent: () => true, ignoreMutation: () => true })
+  },
+})
+
+export const Attachment = Node.create({
+  name: 'attachment',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return { path: { default: '' } }
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-attachment]', getAttrs: (el) => ({ path: (el as HTMLElement).getAttribute('data-attachment') }) }]
+  },
+  renderHTML({ node }) {
+    return ['div', { 'data-attachment': node.attrs.path }]
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(AttachmentView, { stopEvent: ({ event }) => event.type !== 'mousedown' || !(event.target as HTMLElement).closest?.('.blk-sel'), ignoreMutation: () => true })
+  },
+})
+
+/** Markdown the editor does not model, kept and edited as plain source text. */
+export const RawBlock = Node.create({
+  name: 'rawBlock',
+  group: 'block',
+  content: 'text*',
+  marks: '',
+  code: true,
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'pre.raw-block', preserveWhitespace: 'full' }]
+  },
+  renderHTML() {
+    return ['pre', { class: 'raw-block' }, 0]
+  },
+})
+
+/** Shortcuts from the spec table that TipTap does not bind by default. */
+const Shortcuts = Extension.create<{ hooks: () => EdHooks | null }>({
+  name: 'mkShortcuts',
+  addOptions() {
+    return { hooks: () => null }
+  },
+  addKeyboardShortcuts() {
+    const h = (level: 1 | 2 | 3 | 4 | 5 | 6) => () => this.editor.chain().focus().toggleHeading({ level }).run()
+    return {
+      'Mod-1': h(1),
+      'Mod-2': h(2),
+      'Mod-3': h(3),
+      'Mod-4': h(4),
+      'Mod-5': h(5),
+      'Mod-6': h(6),
+      'Mod-0': () => this.editor.chain().focus().setParagraph().run(),
+      'Mod-Shift-x': () => this.editor.chain().focus().toggleStrike().run(),
+      'Mod-Shift-h': () => this.editor.chain().focus().toggleHighlight().run(),
+      'Mod-e': () => this.editor.chain().focus().toggleCode().run(),
+      'Mod-Shift-e': () => this.editor.chain().focus().toggleCodeBlock().run(),
+      'Mod-Shift-.': () => this.editor.chain().focus().toggleBlockquote().run(),
+      'Mod-Shift-t': () => this.editor.chain().focus().toggleTaskList().run(),
+      'Mod-k': () => {
+        this.options.hooks()?.onWebLink(this.editor)
+        return true
+      },
+      Escape: () => {
+        this.options.hooks()?.onEscape()
+        return true
+      },
+    }
+  },
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /!\[\[$/,
+        handler: ({ state, range }) => {
+          state.tr.delete(range.from, range.to)
+          setTimeout(() => this.options.hooks()?.onPick('inline', this.editor), 0)
+        },
+      }),
+      new InputRule({
+        find: /(?:^|[^!])\[\[$/,
+        handler: ({ state, range, match }) => {
+          state.tr.delete(range.from + (match[0].length - 2), range.to)
+          setTimeout(() => this.options.hooks()?.onPick('link', this.editor), 0)
+        },
+      }),
+    ]
+  },
+})
+
+export function buildExtensions(hooks: () => EdHooks | null, placeholder: () => string) {
+  return [
+    StarterKit.configure({
+      orderedList: false,
+      underline: false,
+      trailingNode: false,
+      link: { openOnClick: false, autolink: false, linkOnPaste: true, HTMLAttributes: { class: 'web', rel: 'noopener noreferrer', target: '_blank' } },
+      heading: { levels: [1, 2, 3, 4, 5, 6] },
+    }),
+    MkOrderedList,
+    Highlight,
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    Table.configure({ resizable: false }),
+    TableRow,
+    TableHeader,
+    TableCell,
+    Placeholder.configure({ placeholder }),
+    MdAttrs,
+    ListIndent,
+    Shortcuts.configure({ hooks }),
+    WikiLink.configure({ hooks }),
+    InlineEmbed.configure({ hooks }),
+    Tag.configure({ hooks }),
+    InlineAttachment,
+    EmbedBlock,
+    Attachment,
+    RawBlock,
+  ]
+}
