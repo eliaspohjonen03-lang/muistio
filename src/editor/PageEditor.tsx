@@ -349,6 +349,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
     pick: (kind) => hooksRef.current?.onPick(kind, editor!),
     tag: async () => {
       const v = await openModal<string | null>({ kind: 'prompt', title: tt('toolbar.tag'), label: tt('toolbar.tag'), value: '' })
+      editor?.view.focus()
       const name = (v ?? '').replace(/^#/, '').trim().replace(/\s+/g, '-')
       if (!name || !/\p{L}/u.test(name)) return
       editor?.chain().focus().insertContent([{ type: 'tag', attrs: { name } }, { type: 'text', text: ' ' }]).run()
@@ -414,7 +415,8 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   hooksRef.current = {
     onPick: async (kind, ed) => {
       const r = await openModal<{ id?: string; create?: string } | null>({ kind: 'picker', mode: kind, host: id })
-      ed.commands.focus()
+      // focus at once: TipTap's focus() waits a frame, and keys typed in between would be lost
+      ed.view.focus()
       if (!r) return
       let target = r.id ?? null
       let label = target ? new G(getState().graph, getState().theme).title(target) : r.create ?? ''
@@ -447,7 +449,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
     onWebLink: async (ed) => {
       const prev = ed.getAttributes('link').href ?? ''
       const v = await openModal<string | null>({ kind: 'prompt', title: tt('toolbar.webLink'), label: tt('toolbar.url'), value: prev || 'https://' })
-      ed.commands.focus()
+      ed.view.focus()
       if (v === null) return
       const href = v.trim()
       if (!href || href === 'https://') {

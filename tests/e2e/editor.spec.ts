@@ -17,6 +17,9 @@ test.describe('editor', () => {
   })
 
   test('[[ inserts a link, #tag becomes a tag, lists keep their type', async ({ app: page }) => {
+    // a slow machine (as in CI) must not lose keys typed right after choosing a link
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await openPage(page, 'Lineaarialgebra')
     const ed = page.locator('.pane').last().locator('.ed').first()
     await ed.locator('.ProseMirror > p').first().dblclick()
@@ -28,6 +31,7 @@ test.describe('editor', () => {
     await expect(page.locator('.modal [role=option]').first()).toContainText('Neuroverkot')
     await page.keyboard.press('Enter')
     await expect(page.locator('.modal')).toHaveCount(0)
+    await expect(ed.locator('.ProseMirror')).toBeFocused()
     await page.keyboard.type('ja #kertaus ')
     await page.keyboard.press('Enter')
     await page.keyboard.type('a. eka')
