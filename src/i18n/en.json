@@ -159,7 +159,7 @@
     "menu": "Actions",
     "rename": "Rename",
     "newSub": "New subpage",
-    "moveHint": "Drag to move"
+    "move": "Move…", "moveHint": "Drag to move"
   },
   "del": {
     "title": "Delete {title}?",

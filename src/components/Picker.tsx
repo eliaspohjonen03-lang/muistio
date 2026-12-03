@@ -97,6 +97,11 @@ export function Picker({ m }: { m: M }) {
         }}
       />
       <div className="pkl" id="picker-list" role="listbox" ref={listRef}>
+        {m.mode === 'move' && (
+          <button className="pki" onClick={() => m.resolve({ top: true })}>
+            <b>{t('newPage.topLevel')}</b>
+          </button>
+        )}
         {hits.map((h, i) => (
           <button key={h.id} id={`pk-${i}`} role="option" aria-selected={i === sel} className={'pki' + (i === sel ? ' sel' : '')} onMouseEnter={() => setSel(i)} onClick={() => choose(i)}>
             <span>{h.title}</span>

@@ -33,3 +33,6 @@ Kirjaukset tilanteista, joita SPEC.md ei yksiselitteisesti ratkaise. Jokainen on
 21. **Sisäkkäiset listat** kirjoitetaan sisennettynä kohdan tekstin alkuun (CommonMark), esim. `1. eka` → `   a. ali`.
 22. **Haku sivulta (Ctrl+F)** käyttää selaimen tekstihakua; osumat korostetaan valintana.
 23. **Yhteydet-paneelin "Haaran väri"** -kohta on sijoitettu paneeliin, koska määrittely mainitsee värin vaihdon mutta ei sen paikkaa.
+24. **Puun raahaus** toimii hiirellä ja kynällä. Kosketusnäytöllä rivin pitkä painallus avaa valikon, jossa on Siirrä… (sivuhaku, jossa myös Ylimmälle tasolle), koska kosketusraahaus vierittäisi puuta.
+25. **Sivupuun + rivien välissä** luo sivun alemman rivin tasolle; haaran viimeisen rivin alla oleva + lisää haaran loppuun. Puu-näkymässä on samat plussat ja raahaus.
+26. **Sijoituskortin taso**: lähin väli korostuu, ja kortin vaakasijainti (18 px porras) valitsee tason välin mahdollisista tasoista (alemman rivin tasosta ylemmän rivin alaosioksi). Välin napautus käyttää alemman rivin tasoa.

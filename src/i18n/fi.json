@@ -55,7 +55,7 @@
     "continue": "Jatka: sijoita puuhun", "pickOnMap": "Napauta sivua, jonka alle uusi sivu tulee: {name}",
     "placeInTree": "Sijoita {name}: raahaa kortti oikeaan kohtaan tai napauta väliä", "here": "＋ tähän"
   },
-  "tree": { "filter": "Suodata puuta", "new": "+ Uusi", "menu": "Toiminnot", "rename": "Nimeä uudelleen", "newSub": "Uusi alaosio", "moveHint": "Raahaa siirtääksesi" },
+  "tree": { "filter": "Suodata puuta", "new": "+ Uusi", "menu": "Toiminnot", "rename": "Nimeä uudelleen", "newSub": "Uusi alaosio", "move": "Siirrä…", "moveHint": "Raahaa siirtääksesi" },
   "del": {
     "title": "Poista {title}?", "hasChildren": "Sivulla on {n} alaosiota.", "withChildren": "Poista alaosioineen",
     "detachChildren": "Irrota alaosiot", "multiParent": "Sivu on alaosiona usealla sivulla.", "onlyHere": "Poista vain tästä kohdasta",

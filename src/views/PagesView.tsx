@@ -4,6 +4,7 @@ import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
 import { openFrom, openOnly, closePane, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt } from '../state/actions'
 import { setOutsideDrop } from '../editor/drag'
+import { flatten, gapTarget, startRowDrag, clickSuppressed, longPress, RowMenu, type MenuState } from '../components/TreeKit'
 import { open as openModal, anyOpen } from '../state/modals'
 import { api, reveal, isTauri, type PageData } from '../api'
 import { PageEditor } from '../editor/PageEditor'
@@ -28,82 +29,102 @@ function SideTree() {
   const panes = useStore((s) => s.panes)
   const openIds = new Set(panes.map((p) => p.id))
   const [manual, setManual] = useState<Record<string, boolean>>({})
+  const [menu, setMenu] = useState<MenuState | null>(null)
   // branches of open pages are expanded
   const auto = new Set<string>()
-  for (const p of panes) for (const a of g.ancestorsAll(p.id)) auto.add(a)
-  const isOpen = (path: string, id: string) => manual[path] ?? auto.has(id)
-  const rows: React.ReactNode[] = []
-  const walk = (ids: string[], parent: string | null, depth: number, path: string, seen: Set<string>) => {
-    ids.forEach((id) => {
-      const kids = g.kids(id)
-      const p = path ? `${path}/${id}` : id
-      const exp = isOpen(p, id)
-      const multi = g.parents(id).length > 1
-      rows.push(
-        <div className="sz" style={{ ['--d' as any]: depth }} key={'z' + p}>
-          <button className="szb" aria-label={t('pages.newHere')} title={t('pages.newHere')} onClick={() => newAt(parent, id)}>
-            +
-          </button>
-        </div>,
-      )
-      rows.push(
-        <div
-          key={'r' + p}
-          className={'sr' + (openIds.has(id) ? ' on' : '')}
-          style={{ ['--d' as any]: depth, ['--bc' as any]: g.color(id) }}
-          role="treeitem"
-          aria-expanded={kids.length ? exp : undefined}
-          aria-selected={openIds.has(id)}
-          tabIndex={0}
-          data-tree={id}
-          onClick={() => openOnly(id)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') openOnly(id)
-            else if (e.key === 'ArrowRight' && kids.length) setManual((m) => ({ ...m, [p]: true }))
-            else if (e.key === 'ArrowLeft') setManual((m) => ({ ...m, [p]: false }))
-            else if (e.key === 'Delete') deletePage(id, parent)
-          }}
-        >
-          <button
-            className="stw"
-            tabIndex={-1}
-            aria-label={t('pages.toggle')}
-            style={{ visibility: kids.length ? 'visible' : 'hidden' }}
-            onClick={(e) => {
-              e.stopPropagation()
-              setManual((m) => ({ ...m, [p]: !exp }))
-            }}
-          >
-            {exp ? '▾' : '▸'}
-          </button>
-          <span className="dot" style={{ background: g.color(id) }} />
-          <span className="stt">{g.title(id)}</span>
-          {multi && (
-            <span className="smp" title={t('pages.multi')} aria-label={t('pages.multi')}>
-              ⑂
-            </span>
-          )}
-        </div>,
-      )
-      if (exp && kids.length && !seen.has(id)) {
-        const s2 = new Set(seen)
-        s2.add(id)
-        walk(kids, id, depth + 1, p, s2)
-      }
-    })
-    rows.push(
-      <div className="sz" style={{ ['--d' as any]: depth }} key={'e' + path}>
-        <button className="szb" aria-label={t('pages.newHere')} title={t('pages.newHere')} onClick={() => newAt(parent, null)}>
+  for (const p of panes) {
+    auto.add(p.id)
+    for (const a of g.ancestorsAll(p.id)) auto.add(a)
+  }
+  const rows = flatten(g, (path, id) => manual[path] ?? auto.has(id))
+  const out: React.ReactNode[] = []
+  const gap = (i: number, key: string) => {
+    // the + between rows: same level as the row below; after the last row of a branch, at the end of that branch
+    const a = rows[i]
+    const b = rows[i + 1]
+    const level = b ? b.depth : 0
+    const { parent, before } = gapTarget(g, rows, i, i < 0 ? 0 : level)
+    return (
+      <div className="sz" style={{ ['--d' as any]: i < 0 ? 0 : level }} key={key} data-gp={parent ?? ''} data-gb={before ?? ''}>
+        <button className="szb" tabIndex={-1} aria-label={t('pages.newHere')} title={t('pages.newHere')} onClick={() => newAt(parent, before)}>
           +
         </button>
+      </div>
+    )
+    void a
+  }
+  out.push(gap(-1, 'g-top'))
+  rows.forEach((r, i) => {
+    const multi = g.parents(r.id).length > 1
+    const lp = longPress((x, y) => setMenu({ x, y, id: r.id, parent: r.parent }))
+    out.push(
+      <div
+        key={r.path}
+        className={'sr' + (openIds.has(r.id) ? ' on' : '')}
+        style={{ ['--d' as any]: r.depth, ['--bc' as any]: g.color(r.id) }}
+        role="treeitem"
+        aria-level={r.depth + 1}
+        aria-expanded={r.kids ? r.exp : undefined}
+        aria-selected={openIds.has(r.id)}
+        tabIndex={0}
+        data-tree={r.id}
+        onClick={() => !clickSuppressed() && openOnly(r.id)}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setMenu({ x: e.clientX, y: e.clientY, id: r.id, parent: r.parent })
+        }}
+        {...lp}
+        onPointerDown={(e) => {
+          lp.onPointerDown(e)
+          startRowDrag(e, r.id, r.parent, g.title(r.id))
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') openOnly(r.id)
+          else if (e.key === 'ArrowRight' && r.kids) setManual((m) => ({ ...m, [r.path]: true }))
+          else if (e.key === 'ArrowLeft') setManual((m) => ({ ...m, [r.path]: false }))
+          else if (e.key === 'Delete') deletePage(r.id, r.parent)
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            const all = Array.from(document.querySelectorAll<HTMLElement>('.side .sr'))
+            const k = all.indexOf(e.currentTarget)
+            all[k + (e.key === 'ArrowDown' ? 1 : -1)]?.focus()
+          } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+            e.preventDefault()
+            const rc = e.currentTarget.getBoundingClientRect()
+            setMenu({ x: rc.left + 20, y: rc.bottom, id: r.id, parent: r.parent })
+          }
+        }}
+      >
+        <button
+          className="stw"
+          tabIndex={-1}
+          aria-label={t('pages.toggle')}
+          style={{ visibility: r.kids ? 'visible' : 'hidden' }}
+          onClick={(e) => {
+            e.stopPropagation()
+            setManual((m) => ({ ...m, [r.path]: !r.exp }))
+          }}
+        >
+          {r.exp ? '▾' : '▸'}
+        </button>
+        <span className="dot" style={{ background: g.color(r.id) }} />
+        <span className="stt">{g.title(r.id)}</span>
+        {multi && (
+          <span className="smp" title={t('pages.multi')} aria-label={t('pages.multi')}>
+            ⑂
+          </span>
+        )}
       </div>,
     )
-  }
-  walk(g.top(), null, 0, '', new Set())
+    out.push(gap(i, 'g' + r.path))
+  })
   return (
     <nav className="side" aria-label={t('pages.sideTree')}>
       <div className="sh">{t('pages.sideTitle')}</div>
-      <div role="tree">{rows}</div>
+      <div role="tree" aria-label={t('pages.sideTree')}>
+        {out}
+      </div>
+      {menu && <RowMenu m={menu} onClose={() => setMenu(null)} />}
     </nav>
   )
 }

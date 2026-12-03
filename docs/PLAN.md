@@ -88,9 +88,9 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Raahaus, valinnasta alaosio, irrotus + Kumoa, liitä olemassa oleva
 
 ### 6. Hierarkia
-- [ ] Sivupuu plussineen ja raahauksineen, Puu-näkymä suodattimella
-- [ ] Uuden sivun ikkuna (puusta, kartalta, ylimmälle tasolle), sijoituskortti
-- [ ] Poisto (alaosioineen / irrottaen, vain tästä kohdasta / kokonaan), roskakori, Kumoa
+- [x] Sivupuu plussineen ja raahauksineen, Puu-näkymä suodattimella
+- [x] Uuden sivun ikkuna (puusta, kartalta, ylimmälle tasolle), sijoituskortti
+- [x] Poisto (alaosioineen / irrottaen, vain tästä kohdasta / kokonaan), roskakori, Kumoa
 
 ### 7. Liitteet
 - [ ] Kuvat (tiedosto, leikepöytä, raahaus), Excalidraw (.excalidraw.svg), äänen nauhoitus + aaltomuoto, video
