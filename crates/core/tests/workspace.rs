@@ -196,7 +196,7 @@ fn folder_copy_remaps_internal_refs() {
 #[test]
 fn external_rename_and_modify_and_broken() {
     let mut t = setup();
-    let a = t.ws.create("Vanha", None, None, true, "").unwrap();
+    let a = t.ws.create("Vanha", None, None, true, "Alkuteksti\n").unwrap();
     let r = t.ws.create("Viittaaja", None, None, true, "").unwrap();
     let h = t.ws.pages[&r].hash.clone();
     t.ws.save(&r, &format!("[[{a}|Vanha]]\n"), &h).unwrap();

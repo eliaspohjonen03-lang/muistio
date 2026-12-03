@@ -1,0 +1,97 @@
+import { test, expect, openPage, idOf, body, call } from './fixture'
+
+test('parallel pages: three fit, the fourth collapses the first into a spine, closing restores', async ({ app: page }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 })
+  await openPage(page, 'Projektit')
+  const pane = (i: number) => page.locator('.pane').nth(i)
+  await pane(0).locator('.sub', { hasText: 'Mökkiremontti' }).first().locator('.subh button').last().click()
+  await pane(1).locator('.sub', { hasText: 'Sähkösuunnitelma' }).first().locator('.subh button').last().click()
+  await expect(page.locator('.pane')).toHaveCount(3)
+  await expect(page.locator('.spine')).toHaveCount(0)
+  await pane(2).locator('a.wl', { hasText: 'Budjetti 2027' }).first().click()
+  await expect(page.locator('.pane')).toHaveCount(3)
+  await expect(page.locator('.spine')).toHaveCount(1)
+  await page.locator('.pane').last().getByRole('button', { name: 'Close page' }).click()
+  await expect(page.locator('.spine')).toHaveCount(0)
+  await expect(page.locator('.pane')).toHaveCount(3)
+})
+
+test('the + in the page tree creates the page at that place in the tree and in the parent text', async ({ app: page }) => {
+  const parent = await idOf('Mökkiremontti')
+  const before = await idOf('Materiaalit')
+  await openPage(page, 'Mökkiremontti')
+  await page.locator(`.side [data-gp="${parent}"][data-gb="${before}"] .szb`).first().click({ force: true })
+  const title = page.locator('.pane').last().locator('.phead [contenteditable=true], .phead h2[contenteditable]').first()
+  await expect(title).toBeFocused()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('Laattavalinnat')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await body('Mökkiremontti')).indexOf('Laattavalinnat')).toBeGreaterThan(0)
+  const b = await body('Mökkiremontti')
+  expect(b.indexOf('Laattavalinnat')).toBeLessThan(b.indexOf('|Materiaalit]]'))
+  expect(b.indexOf('Laattavalinnat')).toBeGreaterThan(b.indexOf('|Sähkösuunnitelma]]'))
+  await expect(page.locator('.side .sr', { hasText: 'Laattavalinnat' })).toBeVisible()
+})
+
+test('map: four modes, and the same data gives the same map after a restart', async ({ app: page }) => {
+  await page.locator('[data-tab=map]').click()
+  const modes = page.getByRole('group', { name: 'Map mode' })
+  for (const m of ['Hierarchy', 'Both', 'Network', 'Custom']) {
+    await modes.getByRole('button', { name: m, exact: true }).click()
+    await expect(modes.getByRole('button', { name: m, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await modes.getByRole('button', { name: 'Network', exact: true }).click()
+  await page.waitForTimeout(500)
+  const at = () => page.evaluate(() => ['Mökkiremontti', 'Neuroverkot', 'Talous'].map((t) => (window as any).__mkMap.at(t)))
+  const a = await at()
+  expect(a.every((p: any) => Array.isArray(p))).toBe(true)
+  await page.reload()
+  await page.locator('[data-tab=map]').click()
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await at()).toEqual(a)
+})
+
+test('search: conditions work and combine', async ({ app: page }) => {
+  await page.locator('[data-tab=search]').click()
+  const titles = async (q: string) => {
+    await page.locator('.v-search input').fill(q)
+    await page.waitForTimeout(400)
+    return page.locator('.res .hit b').allTextContents()
+  }
+  expect(await titles('under:Mökkiremontti #sähkö')).toEqual(['Sähkösuunnitelma'])
+  expect(await titles('"kuusi ryhmää"')).toEqual(['Sähkösuunnitelma'])
+  expect(await titles('ryhmä')).toContain('Sähkösuunnitelma') // inflected form
+  expect(await titles('link:Neuroverkot')).toEqual(expect.arrayContaining(['Lineaarialgebra']))
+  expect(await titles('remontti -mökki')).not.toContain('Mökkiremontti')
+  await titles('budjetti')
+  await expect(page.locator('.hit').first().locator('.snip mark').first()).toBeVisible()
+  await expect(page.locator('.hit').first().locator('.why')).toContainText('title')
+  await page.locator('.hit').first().click()
+  await expect(page.locator('.pane').last().locator('.phead')).toContainText('Budjetti 2027')
+})
+
+test('narrow window shows the phone layout with the floating +', async ({ app: page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  for (const v of ['pages', 'tree', 'map', 'search']) {
+    await page.locator(`[data-tab=${v}]`).click()
+    await expect(page.locator('.tabs')).toBeInViewport()
+  }
+  await page.locator('[data-tab=tree]').click()
+  await expect(page.locator('.fab')).toBeVisible()
+  await expect(page.locator('.side')).toBeHidden()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('theme and language change at once and survive a restart', async ({ app: page }) => {
+  await page.locator('[data-tab=settings]').click()
+  await page.getByRole('button', { name: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.locator('#lang').selectOption('fi')
+  await expect(page.locator('[data-tab=settings]')).toContainText('Asetukset')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('[data-tab=settings]')).toContainText('Asetukset')
+  const s = await call('app_info')
+  expect(JSON.stringify(s)).toContain('"theme":"dark"')
+})

@@ -52,7 +52,8 @@ fn main() {
     eprintln!("muistikartta devserver on http://127.0.0.1:{port}");
     let server = Arc::new(server);
     let mut handles = vec![];
-    for _ in 0..4 {
+    // enough threads that held /events long-polls (up to 20 s each) never block API calls
+    for _ in 0..32 {
         let server = server.clone();
         let api = api.clone();
         let events = events.clone();

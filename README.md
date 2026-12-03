@@ -75,10 +75,10 @@ Tyyppitarkistus, yksikkötestit ja käännös:
 npm run typecheck && npm test && npm run build
 ```
 
-Päästä päähän -testit (Playwright). Ne käynnistävät kehityspalvelimen ja Viten itse:
+Päästä päähän -testit (Playwright, myös saavutettavuus axe-corella). Ne ajetaan käännettyä sovellusta (`dist`) vasten, jonka kehityspalvelin tarjoaa itse. Jokainen testi saa oman, generoidun esimerkkikansion `tmp/e2e`-kansioon:
 
 ```bash
-cargo build -p muistikartta-devserver && npm run e2e
+npm run build && npm run e2e
 ```
 
 Suorituskykytesti 20 000 generoidulla sivulla:

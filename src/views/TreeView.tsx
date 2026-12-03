@@ -172,7 +172,7 @@ export function TreeView() {
           )}
         </div>
         <div className="tree" role="tree" aria-label={t('tabs.tree')}>
-          <div className="sz" style={{ ['--d' as any]: 0 }} data-gp="" data-gb={rows[0]?.id ?? ''}>
+          <div className="sz" aria-hidden="true" style={{ ['--d' as any]: 0 }} data-gp="" data-gb={rows[0]?.id ?? ''}>
             <button className="szb" tabIndex={-1} aria-label={t('pages.newHere')} onClick={() => newAt(null, rows[0]?.id ?? null)}>
               +
             </button>
@@ -185,7 +185,7 @@ export function TreeView() {
             const n = r.kids
             const multi = g.parents(r.id).length > 1
             return (
-              <div key={r.path}>
+              <div key={r.path} role="none">
                 <div
                   className={'row' + (fresh === r.id ? ' fresh' : '')}
                   style={{ paddingLeft: 6 + r.depth * 22, ['--bc' as any]: g.color(r.id) }}
@@ -245,7 +245,7 @@ export function TreeView() {
                   {n > 0 && <span className="cnt">{n === 1 ? t('pages.oneSubpage') : t('pages.nSubpages', { n })}</span>}
                 </div>
                 {!ql && (
-                  <div className="sz" style={{ ['--d' as any]: level * (22 / 14) }} data-gp={tg.parent ?? ''} data-gb={tg.before ?? ''}>
+                  <div className="sz" aria-hidden="true" style={{ ['--d' as any]: level * (22 / 14) }} data-gp={tg.parent ?? ''} data-gb={tg.before ?? ''}>
                     <button className="szb" tabIndex={-1} aria-label={t('pages.newHere')} onClick={() => newAt(tg.parent, tg.before)}>
                       +
                     </button>

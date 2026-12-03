@@ -592,6 +592,12 @@ impl Workspace {
     }
 
     fn maybe_snapshot(&mut self, id: &str, old: &[u8], force: bool) {
+        // an empty page (just created) has nothing worth keeping, and saving it
+        // would hold back the next real version because of the throttle
+        let text = String::from_utf8_lossy(old);
+        if frontmatter::parse(&text).map(|d| d.body.trim().is_empty()).unwrap_or(false) {
+            return;
+        }
         let now = chrono::Local::now().timestamp_millis();
         if !force {
             let last = match self.last_snap.get(id) {

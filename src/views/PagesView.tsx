@@ -45,7 +45,7 @@ function SideTree() {
     const level = b ? b.depth : 0
     const { parent, before } = gapTarget(g, rows, i, i < 0 ? 0 : level)
     return (
-      <div className="sz" style={{ ['--d' as any]: i < 0 ? 0 : level }} key={key} data-gp={parent ?? ''} data-gb={before ?? ''}>
+      <div className="sz" aria-hidden="true" style={{ ['--d' as any]: i < 0 ? 0 : level }} key={key} data-gp={parent ?? ''} data-gb={before ?? ''}>
         <button className="szb" tabIndex={-1} aria-label={t('pages.newHere')} title={t('pages.newHere')} onClick={() => newAt(parent, before)}>
           +
         </button>

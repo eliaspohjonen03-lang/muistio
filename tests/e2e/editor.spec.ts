@@ -1,0 +1,50 @@
+import { test, expect, openPage, body } from './fixture'
+
+test.describe('editor', () => {
+  test('read mode by default; double-click edits and the change is saved to the file', async ({ app: page }) => {
+    await openPage(page, 'Lineaarialgebra')
+    const ed = page.locator('.pane').last().locator('.ed').first()
+    await expect(ed).not.toHaveClass(/editing/)
+    await ed.locator('.ProseMirror > p').first().dblclick()
+    await expect(ed).toHaveClass(/editing/)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Lisätty lause.')
+    await page.keyboard.press('Escape')
+    await expect(ed).not.toHaveClass(/editing/)
+    await expect.poll(() => body('Lineaarialgebra')).toContain('Lisätty lause.')
+    // the rest of the file is kept as it was
+    expect(await body('Lineaarialgebra')).toContain('Matriisit, ominaisarvot ja SVD #matematiikka')
+  })
+
+  test('[[ inserts a link, #tag becomes a tag, lists keep their type', async ({ app: page }) => {
+    await openPage(page, 'Lineaarialgebra')
+    const ed = page.locator('.pane').last().locator('.ed').first()
+    await ed.locator('.ProseMirror > p').first().dblclick()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Katso [[')
+    await expect(page.locator('.modal')).toBeVisible()
+    await page.keyboard.type('Neuroverk')
+    await expect(page.locator('.modal [role=option]').first()).toContainText('Neuroverkot')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.modal')).toHaveCount(0)
+    await page.keyboard.type('ja #kertaus ')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('a. eka')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('toka')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/Katso \[\[\w+\|Neuroverkot\]\] ja #kertaus/)
+    const b = await body('Lineaarialgebra')
+    expect(b).toContain('a. eka\nb. toka')
+    await expect(ed.locator('a.wl', { hasText: 'Neuroverkot' })).toBeVisible()
+  })
+
+  test('one click on a link opens the page next to it; opening a subpage does not start editing', async ({ app: page }) => {
+    await openPage(page, 'Neuroverkot')
+    await page.locator('.pane').last().locator('a.wl', { hasText: 'Lineaarialgebra' }).first().click()
+    await expect(page.locator('.pane')).toHaveCount(2)
+    await expect(page.locator('.pane').last().locator('.phead')).toContainText('Lineaarialgebra')
+    await expect(page.locator('.ed.editing')).toHaveCount(0)
+  })
+})
