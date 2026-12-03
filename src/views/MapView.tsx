@@ -578,6 +578,12 @@ export default function MapView() {
         const p = toScreen(pos[id])
         return [p[0] + r.left, p[1] + r.top]
       },
+      /** average time of one full frame in ms over n frames */
+      bench: (n = 60) => {
+        const t = performance.now()
+        for (let i = 0; i < n; i++) drawRef.current()
+        return (performance.now() - t) / n
+      },
     }
   })
 

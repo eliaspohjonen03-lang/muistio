@@ -87,6 +87,12 @@ Suorituskykytesti 20 000 generoidulla sivulla:
 cargo test -p muistikartta-core --release --test perf -- --ignored --nocapture
 ```
 
+Kartan piirtonopeuden voi tarkistaa selaimessa generoidulla kansiolla. Kehityspalvelin luo silloin 1 500 keksittyä sivua:
+
+```bash
+cargo run -p muistikartta-devserver -- --data ./tmp/bench/data --vault ./tmp/bench/vault --generate 1500
+```
+
 Kaikki testi- ja esimerkkiaineisto on keksittyä tai generoitua.
 
 ## Julkaisu

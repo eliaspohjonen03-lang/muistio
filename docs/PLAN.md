@@ -111,6 +111,6 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Tauri updater, allekirjoitus, Releases-työnkulku, README
 
 ### 12. Viimeistely
-- [ ] Suorituskykytesti 20 000 sivulla, saavutettavuus, hyväksymiskriteerit, `docs/REPORT.md`
+- [x] Suorituskykytesti 20 000 sivulla, saavutettavuus, hyväksymiskriteerit, `docs/REPORT.md`
 
 Tila päivitetään vaiheiden edetessä; lopullinen tilanne on `docs/REPORT.md`:ssä.

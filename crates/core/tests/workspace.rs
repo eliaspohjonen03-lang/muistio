@@ -411,3 +411,28 @@ fn search_language() {
     let q = search::quick(&mut t.ws, "mökre", &[], 5);
     assert_eq!(q[0].title, "Mökkiremontti");
 }
+
+#[test]
+fn rebuilt_index_gives_same_tree_search_and_map_data() {
+    let mut t = setup();
+    muistikartta_core::sample::create_example(&mut t.ws).unwrap();
+    let snapshot = |ws: &mut Workspace| {
+        // everything the tree and the (deterministic) map are drawn from
+        let mut pages: Vec<String> = ws.pages.values().map(|p| serde_json::to_string(p).unwrap()).collect();
+        pages.sort();
+        let top = ws.top_level();
+        let queries = ["budjetti", "\"kuusi ryhmää\"", "#tekoäly", "under:Projektit", "link:Neuroverkot", "near:Mökkiremontti~2", "has:image", "ryhmä -sauna"];
+        let results: Vec<Vec<(String, Option<String>)>> =
+            queries.iter().map(|q| search::search(ws, q, 100).hits.into_iter().map(|h| (h.id, h.snippet)).collect()).collect();
+        (pages, top, results)
+    };
+    let before = snapshot(&mut t.ws);
+    t.ws.rebuild_index().unwrap();
+    let after = snapshot(&mut t.ws);
+    assert_eq!(before.0, after.0);
+    assert_eq!(before.1, after.1);
+    assert_eq!(before.2, after.2);
+    // and from scratch: a new index file built from the same folder
+    reopen(&mut t);
+    assert_eq!(snapshot(&mut t.ws).2, before.2);
+}

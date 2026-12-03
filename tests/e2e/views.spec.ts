@@ -95,3 +95,34 @@ test('theme and language change at once and survive a restart', async ({ app: pa
   const s = await call('app_info')
   expect(JSON.stringify(s)).toContain('"theme":"dark"')
 })
+
+test('map: pinch with two fingers zooms', async ({ app: page }) => {
+  await page.locator('[data-tab=map]').click()
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.waitForTimeout(500)
+  const dist = async () => {
+    const [a, b] = await page.evaluate(() => ['Projektit', 'Opiskelu'].map((t) => (window as any).__mkMap.at(t)))
+    return Math.hypot(a[0] - b[0], a[1] - b[1])
+  }
+  const d0 = await dist()
+  const box = (await page.locator('canvas').boundingBox())!
+  const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, s: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [
+              { x: cx - s, y: cy, id: 1 },
+              { x: cx + s, y: cy, id: 2 },
+            ],
+    })
+  await touch('touchStart', 40)
+  for (let s = 50; s <= 160; s += 10) await touch('touchMove', s)
+  await touch('touchEnd', 0)
+  await page.waitForTimeout(300)
+  expect(await dist()).toBeGreaterThan(d0 * 2)
+})

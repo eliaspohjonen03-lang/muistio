@@ -2,8 +2,8 @@
 //! the Tauri app over HTTP on localhost so the UI can run in a normal
 //! browser. Not part of the shipped application.
 //!
-//! Usage: muistikartta-devserver --data <dir> [--vault <dir>] [--example]
-//!        [--port 1421] [--static <dist dir>]
+//! Usage: muistikartta-devserver --data <dir> [--vault <dir>]
+//!        [--port 1421] [--static <dist dir>] [--example | --generate <pages>]
 
 use muistikartta_core::Api;
 use serde_json::{json, Value};
@@ -30,6 +30,7 @@ fn main() {
     let mut port = 1421u16;
     let mut static_dir: Option<PathBuf> = None;
     let mut example = false;
+    let mut generate: usize = 0;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--data" => data = args.next().expect("--data dir").into(),
@@ -37,6 +38,8 @@ fn main() {
             "--port" => port = args.next().expect("--port").parse().expect("port"),
             "--static" => static_dir = Some(args.next().expect("--static dir").into()),
             "--example" => example = true,
+            // invented vault of N pages for performance checks
+            "--generate" => generate = args.next().expect("--generate pages").parse().expect("number"),
             other => panic!("unknown argument {other}"),
         }
     }
@@ -57,6 +60,12 @@ fn main() {
             }
             c.notify_all();
         }));
+    }
+    if let (Some(v), true) = (&vault, generate > 0) {
+        std::fs::create_dir_all(v).expect("vault dir");
+        let store = muistikartta_core::vault::FsVaultStore::new(v).expect("store");
+        let n = muistikartta_core::sample::generate_large(&store, generate, 42).expect("generate");
+        eprintln!("generated {n} pages");
     }
     if let Some(v) = &vault {
         let cmd = if example { "vault_create_example" } else { "vault_open" };
