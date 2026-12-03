@@ -103,9 +103,9 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Hakukieli kokonaan, tulosnäkymä osumasyineen ja katkelmineen, pikahaku Ctrl+P
 
 ### 10. Versiohistoria, kännykkäasettelu, asetukset
-- [ ] Historia, erot, palautus
-- [ ] Kapea asettelu, kelluva +
-- [ ] Asetukset: teema, kieli, kansio, roskakori, säilytys, ohje, versio ja päivitykset
+- [x] Historia, erot, palautus
+- [x] Kapea asettelu, kelluva +
+- [x] Asetukset: teema, kieli, kansio, roskakori, säilytys, ohje, versio ja päivitykset
 
 ### 11. Julkaisu
 - [ ] Tauri updater, allekirjoitus, Releases-työnkulku, README

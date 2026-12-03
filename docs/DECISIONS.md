@@ -43,3 +43,5 @@ Kirjaukset tilanteista, joita SPEC.md ei yksiselitteisesti ratkaise. Jokainen on
 31. **Kartta piirretään omalla Canvas 2D -piirtäjällä** Sigma.js:n sijaan. Määrittelyn viivatyylit (kaarevat katkoviivat nuolineen, pisteviivat, juuresta ohenevat viivat, hehku) ovat näin suoraviivaisia, ja yli 1 500 sivun kartta näyttää vain näkyvän osan. Sigma ja graphology poistettiin riippuvuuksista.
 32. **Hakutuloksen katkelma** näytetään yhtenä rivinä: linkit ja upotukset näkyvät sivun nimenä tai tiedostonimenä, ja koodilohkon merkit jätetään pois. Osuma korostetaan. Esimerkkipainikkeet lisäävät hakusanan kyselyn loppuun, ja `near:""~2` vie kursorin lainausmerkkien väliin.
 33. **Enter hakukentässä** avaa ensimmäisen tuloksen.
+34. **Versiohistorian erot** näytetään palautuksen näkökulmasta: vihreät rivit tulevat takaisin, punaiset poistuvat. Linkit näytetään sivun nimellä (`[[Sivu]]`), vaikka tiedostossa on myös sivun tunniste. Palautus tallentaa nykyisen tekstin ensin historiaan, joten palautuksenkin voi perua.
+35. **Muotoilu**: repoon lisättiin `.prettierrc.json` (ei puolipisteitä, yksinkertaiset lainausmerkit), joka vastaa koodin tyyliä.
