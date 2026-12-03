@@ -77,7 +77,8 @@
     "helpNear": "enintään 2 askeleen päässä", "helpHas": "sisältää liitteen", "helpTime": "aika", "helpNot": "ei sisällä sanaa",
     "r_title": "otsikko", "r_text": "teksti", "r_phrase": "lause", "r_fuzzy": "sumea osuma", "r_tag": "#{v}", "r_under": "haarassa {v}",
     "r_linksTo": "viittaa → {v}", "r_linkedFrom": "viitattu ← {v}", "r_near": "{n} askelta → {v}", "r_near1": "1 askel → {v}",
-    "r_has": "sisältää: {v}", "r_modified": "muokattu {v}", "r_created": "luotu {v}", "r_recent": "viimeksi avattu"
+    "r_has": "sisältää: {v}", "r_modified": "muokattu {v}", "r_created": "luotu {v}", "ex": ["sana", "\"tarkka lause\"", "#tagi, tag:tagi", "under:Sivu", "link:Sivu", "near:\"Sivu\"~2", "has:image|audio|video|drawing", "modified:2026-12, created:>2026-01-01", "-sana"],
+    "r_recent": "viimeksi avattu"
   },
   "media": { "image": "kuva", "audio": "ääni", "video": "video", "drawing": "piirros" },
   "attach": {

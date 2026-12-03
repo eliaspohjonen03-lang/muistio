@@ -20,6 +20,6 @@
 !.vscode/extensions.json
 .idea
 .DS_Store
-# local example vault created by `npm run sample`
+# local example vault created by `npm run dev:server` (--example)
 /example-vault*
 /public/excalidraw-assets

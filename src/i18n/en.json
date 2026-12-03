@@ -227,6 +227,7 @@
     "r_has": "has: {v}",
     "r_modified": "modified {v}",
     "r_created": "created {v}",
+    "ex": ["word", "\"exact phrase\"", "#tag, tag:tag", "under:Page", "link:Page", "near:\"Page\"~2", "has:image|audio|video|drawing", "modified:2026-12, created:>2026-01-01", "-word"],
     "r_recent": "recently opened"
   },
   "media": {

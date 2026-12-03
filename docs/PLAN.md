@@ -100,7 +100,7 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Zoom 0,4–6, nipistys, uusi sivu kartalta, suuren aineiston rajaus
 
 ### 9. Haku
-- [ ] Hakukieli kokonaan, tulosnäkymä osumasyineen ja katkelmineen, pikahaku Ctrl+P
+- [x] Hakukieli kokonaan, tulosnäkymä osumasyineen ja katkelmineen, pikahaku Ctrl+P
 
 ### 10. Versiohistoria, kännykkäasettelu, asetukset
 - [ ] Historia, erot, palautus
