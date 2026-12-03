@@ -96,8 +96,8 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Kuvat (tiedosto, leikepöytä, raahaus), Excalidraw (.excalidraw.svg), äänen nauhoitus + aaltomuoto, video
 
 ### 8. Kartta
-- [ ] Neljä tilaa, viivat, korostus, deterministiset asettelut, Oma-tila + asettelu.json
-- [ ] Zoom 0,4–6, nipistys, uusi sivu kartalta, suuren aineiston rajaus
+- [x] Neljä tilaa, viivat, korostus, deterministiset asettelut, Oma-tila + asettelu.json
+- [x] Zoom 0,4–6, nipistys, uusi sivu kartalta, suuren aineiston rajaus
 
 ### 9. Haku
 - [ ] Hakukieli kokonaan, tulosnäkymä osumasyineen ja katkelmineen, pikahaku Ctrl+P

@@ -40,3 +40,4 @@ Kirjaukset tilanteista, joita SPEC.md ei yksiselitteisesti ratkaise. Jokainen on
 28. **Äänen nauhoitusmuoto** on `.m4a` (AAC), jos WebView tukee sitä (WebView2 tukee). Muuten käytetään Opusta (`.ogg` tai `.weba`). Molemmat näkyvät sivulla äänenä ja aaltomuotona.
 29. **Piirroksen tallennus**: koko Excalidraw-näkymä upotetaan samaan SVG-tiedostoon (`exportEmbedScene`), valkoisella taustalla, jotta piirros näkyy kuvana myös muissa ohjelmissa ja tummassa teemassa.
 30. **Käyttämättömät liitteet** jäävät `_liitteet`-kansioon, kun niiden merkintä poistetaan tekstistä. Niitä ei poisteta automaattisesti, koska tiedostoa ei saa hävittää.
+31. **Kartta piirretään omalla Canvas 2D -piirtäjällä** Sigma.js:n sijaan. Määrittelyn viivatyylit (kaarevat katkoviivat nuolineen, pisteviivat, juuresta ohenevat viivat, hehku) ovat näin suoraviivaisia, ja yli 1 500 sivun kartta näyttää vain näkyvän osan. Sigma ja graphology poistettiin riippuvuuksista.
