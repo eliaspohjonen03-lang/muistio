@@ -8,7 +8,7 @@ Tämä suunnitelma toteuttaa `docs/SPEC.md`:n version 1. Ristiriidoissa SPEC.md 
 ┌──────────────────────────────────────────────────────────────┐
 │ Käyttöliittymä (src/): React + TypeScript + Vite             │
 │  näkymät: Sivut · Kartta · Puu · Haku · Asetukset            │
-│  TipTap-editori, Sigma.js-kartta, Excalidraw, i18n fi/en     │
+│  TipTap-editori, Canvas-kartta, Excalidraw, i18n fi/en       │
 │  src/api/: ainoa reitti ytimeen – kutsuu komentoja sivu-id:llä│
 └───────────────┬──────────────────────────────┬───────────────┘
                 │ Tauri invoke("call")          │ HTTP (vain kehitys/testit)
