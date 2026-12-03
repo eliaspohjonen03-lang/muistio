@@ -1,4 +1,4 @@
-// TipTap schema for Muistikartta pages. Node and mark names match the JSON
+// TipTap schema for Mind Bank pages. Node and mark names match the JSON
 // produced by markdown.ts, so the parser output loads directly.
 import { Extension, Node, InputRule, mergeAttributes, type Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'

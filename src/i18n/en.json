@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Muistikartta"
+    "name": "Mind Bank"
   },
   "tabs": {
     "pages": "Pages",
@@ -30,7 +30,7 @@
     "error": "Error: {msg}"
   },
   "welcome": {
-    "title": "Welcome to Muistikartta",
+    "title": "Welcome to Mind Bank",
     "intro": "Notes are saved as plain Markdown files in a folder of your own. Choose the folder the app uses.",
     "choose": "Choose notes folder",
     "example": "Create an example folder",

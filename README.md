@@ -1,6 +1,6 @@
-# Muistikartta
+# Mind Bank
 
-Muistikartta on muistiinpanosovellus, jossa sivut muodostavat sekä hierarkian (sivu ja sen alaosiot) että verkon (viittaukset sivulta toiselle). Sivuja voi selata rinnakkaisina paneeleina, kartalla ja puuna.
+Mind Bank on muistiinpanosovellus, jossa sivut muodostavat sekä hierarkian (sivu ja sen alaosiot) että verkon (viittaukset sivulta toiselle). Sivuja voi selata rinnakkaisina paneeleina, kartalla ja puuna.
 
 - **Tiedostot ovat ainoa tietolähde.** Jokainen sivu on tavallinen Markdown-tiedosto omassa kansiossasi (muoto: [docs/FORMAT.md](docs/FORMAT.md)). Sovellus ei koske tiedostoon, jota et muokkaa.
 - **Ei telemetriaa.** Sovellus ottaa yhteyttä verkkoon vain päivitystarkistusta varten (GitHub Releases). Fontit ovat mukana sovelluksessa.
@@ -18,7 +18,7 @@ Lisää dokumentaatiota (suomeksi):
 
 ## Asennus (Windows)
 
-1. Avaa [Releases](https://github.com/eliaspohjonen03-lang/muistio/releases/latest) ja lataa `Muistikartta_<versio>_x64-setup.exe`.
+1. Avaa [Releases](https://github.com/eliaspohjonen03-lang/muistio/releases/latest) ja lataa `Mind.Bank_<versio>_x64-setup.exe`.
 2. Käynnistä asennusohjelma. Se asentaa sovelluksen vain omalle käyttäjällesi, joten ylläpitäjän oikeuksia ei tarvita.
 3. Jos Windows SmartScreen varoittaa tuntemattomasta julkaisijasta, valitse **Lisätietoja → Suorita silti**. Asennusohjelmalla ei ole maksullista koodiallekirjoitusvarmennetta. Päivitykset sen sijaan tarkistetaan omalla allekirjoitusavaimella (katso alla).
 

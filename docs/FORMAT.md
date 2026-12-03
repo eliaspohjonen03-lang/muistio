@@ -1,4 +1,4 @@
-# Muistikartta – tiedostomuoto (format 1)
+# Mind Bank – tiedostomuoto (format 1)
 
 Tämä dokumentti kuvaa muistiinpanokansion rakenteen niin tarkasti, että muut työkalut (vienti, synkronointi, skriptit) voivat lukea ja kirjoittaa sitä. Muoto on tavallista Markdownia, ja kaikki tieto on tiedostoissa: sovelluksen hakuindeksi on vain välimuisti.
 

@@ -1,4 +1,4 @@
-# Muistikartta v1 – loppuraportti
+# Mind Bank v1 – loppuraportti
 
 Tämä raportti kertoo, mitä versioon 1 tehtiin, miten se on testattu, mitkä hyväksymiskriteerit täyttyvät ja mitä jäi kesken. Määrittely on [SPEC.md](SPEC.md), suunnitelma [PLAN.md](PLAN.md) ja toteutuksen aikana tehdyt ratkaisut [DECISIONS.md](DECISIONS.md) (43 kirjattua ratkaisua).
 

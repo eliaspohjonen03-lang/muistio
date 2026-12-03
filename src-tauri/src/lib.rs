@@ -64,5 +64,5 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![call, reveal])
     .run(tauri::generate_context!())
-    .expect("error while running Muistikartta");
+    .expect("error while running Mind Bank");
 }

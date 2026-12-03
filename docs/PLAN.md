@@ -1,4 +1,4 @@
-# Muistikartta v1 – toteutussuunnitelma
+# Mind Bank v1 – toteutussuunnitelma
 
 Tämä suunnitelma toteuttaa `docs/SPEC.md`:n version 1. Ristiriidoissa SPEC.md ratkaisee. Tehdyt tulkinnat ovat `docs/DECISIONS.md`:ssä.
 

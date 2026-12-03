@@ -1,4 +1,4 @@
-//! Muistikartta core: everything that touches files lives here, behind the
+//! Mind Bank core: everything that touches files lives here, behind the
 //! `VaultStore` trait. The UI talks to `api::Api` with page ids only.
 
 pub mod api;
