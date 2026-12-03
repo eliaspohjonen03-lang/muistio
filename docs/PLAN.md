@@ -84,8 +84,8 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Rinnakkaiset sivut, yhdistävät viivat, pystypalkki, Yhteydet-paneeli
 
 ### 5. Alaosiot
-- [ ] Lohko- ja tekstin sisäiset alaosiot, avaus paikallaan (sisäkkäiset editorit)
-- [ ] Raahaus, valinnasta alaosio, irrotus + Kumoa, liitä olemassa oleva
+- [x] Lohko- ja tekstin sisäiset alaosiot, avaus paikallaan (sisäkkäiset editorit)
+- [x] Raahaus, valinnasta alaosio, irrotus + Kumoa, liitä olemassa oleva
 
 ### 6. Hierarkia
 - [ ] Sivupuu plussineen ja raahauksineen, Puu-näkymä suodattimella

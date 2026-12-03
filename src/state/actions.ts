@@ -305,3 +305,36 @@ export async function createFromDialog(name: string, parent: string | null, orig
     } else openOnly(id)
   } else openOnly(id)
 }
+
+/** Moves a page in the hierarchy (drag and drop). `from` = the parent it was dragged out of. */
+export async function movePage(id: string, from: string | null, to: string | null, before: string | null) {
+  if (to === id) return
+  const { flushAll } = await import('../editor/registry')
+  await flushAll()
+  try {
+    await api.move(id, from, to, before)
+    await reloadGraph()
+    toast(t('pages.moved'))
+  } catch (e) {
+    errToast(e)
+  }
+}
+
+/** Where a dragged page would land: the page under the pointer and the subpage to insert before. */
+export function dropTargetAt(x: number, y: number): { to: string | null; before: string | null } | null {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null
+  if (!el) return null
+  const tree = el.closest<HTMLElement>('[data-tree]')
+  if (tree) return { to: tree.dataset.tree!, before: null }
+  const sub = el.closest<HTMLElement>('.sub[data-sub]')
+  if (sub) {
+    const host = sub.parentElement?.closest<HTMLElement>('.ed[data-page]')
+    if (host) return { to: host.dataset.page!, before: sub.dataset.sub! }
+  }
+  const ed = el.closest<HTMLElement>('.ed[data-page]')
+  if (ed) return { to: ed.dataset.page!, before: null }
+  const pane = el.closest<HTMLElement>('.pane')
+  const pid = pane?.querySelector<HTMLElement>('.ed[data-page]')?.dataset.page
+  if (pid) return { to: pid, before: null }
+  return null
+}

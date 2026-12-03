@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react
 import { useStore, setState, getState, type Pane } from '../state/store'
 import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
-import { openFrom, openOnly, closePane, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView } from '../state/actions'
+import { openFrom, openOnly, closePane, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt } from '../state/actions'
+import { setOutsideDrop } from '../editor/drag'
 import { open as openModal, anyOpen } from '../state/modals'
 import { api, reveal, isTauri, type PageData } from '../api'
 import { PageEditor } from '../editor/PageEditor'
@@ -526,6 +527,17 @@ export function PagesView() {
       if (first) openOnly(first)
     }
   }, [panes.length, hasPages])
+
+  // a subpage dragged out of its page: drop onto another page, subpage row or tree row
+  useEffect(() => {
+    setOutsideDrop(async (ev, id, from) => {
+      const tg = dropTargetAt(ev.clientX, ev.clientY)
+      if (!tg || tg.to === id || (tg.to === from && !tg.before)) return false
+      await movePage(id, from, tg.to, tg.before)
+      return true
+    })
+    return () => setOutsideDrop(null)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

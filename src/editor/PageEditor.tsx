@@ -210,6 +210,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
     }
     const run = async () => {
       try {
+        const before = new G(getState().graph, getState().theme).kids(id)
         const r = await api.save(id, body, s.hash)
         if (r.conflict !== null && r.conflict !== undefined) {
           const v = await openModal<'mine' | 'disk' | null>({ kind: 'conflict', id, mine: body, disk: r.conflict })
@@ -234,7 +235,12 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
             label: tt('common.undo'),
             run: async () => {
               await flush()
-              for (const c of r.detached) await api.attach(id, c)
+              // back to the original place: before the next subpage that is still there
+              for (const c of r.detached) {
+                const i = before.indexOf(c)
+                const next = before.slice(i + 1).find((x) => !r.detached.includes(x)) ?? null
+                await api.attach(id, c, next)
+              }
               await reloadGraph()
             },
           })

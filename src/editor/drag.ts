@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/core'
 
 export interface DropTarget {
   /** returns true when the drop was handled outside this editor */
-  (ev: PointerEvent, id: string): Promise<boolean> | boolean
+  (ev: PointerEvent, id: string, fromPage: string | null): Promise<boolean> | boolean
 }
 
 /** Optional handler for drops outside the editor (other pages, side tree). */
@@ -64,7 +64,8 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
     const node = view.state.doc.nodeAt(pos)
     if (!node) return
     if (target === null) {
-      if (outside) await outside(ev, node.attrs.id)
+      const from = (view.dom.closest('.ed') as HTMLElement | null)?.dataset.page ?? null
+      if (outside) await outside(ev, node.attrs.id, from)
       return
     }
     if (target === pos || target === pos + node.nodeSize) return
