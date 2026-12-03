@@ -108,7 +108,7 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 - [x] Asetukset: teema, kieli, kansio, roskakori, säilytys, ohje, versio ja päivitykset
 
 ### 11. Julkaisu
-- [ ] Tauri updater, allekirjoitus, Releases-työnkulku, README
+- [x] Tauri updater, allekirjoitus, Releases-työnkulku, README
 
 ### 12. Viimeistely
 - [ ] Suorituskykytesti 20 000 sivulla, saavutettavuus, hyväksymiskriteerit, `docs/REPORT.md`

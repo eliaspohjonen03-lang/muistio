@@ -41,7 +41,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Muistikartta ${{ github.ref_name }}
-          releaseBody: "Katso muutokset alta. Asennus: lataa Muistikartta_*_x64-setup.exe. Windows SmartScreen voi varoittaa: Lisätietoja → Suorita silti."
+          releaseBody: "Asennus: lataa Muistikartta_*_x64-setup.exe. Windows SmartScreen voi varoittaa: Lisätietoja → Suorita silti."
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
