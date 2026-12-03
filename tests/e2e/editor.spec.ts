@@ -48,3 +48,84 @@ test.describe('editor', () => {
     await expect(page.locator('.ed.editing')).toHaveCount(0)
   })
 })
+
+test.describe('clipboard', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
+
+  test('Ctrl+V reads Markdown, Ctrl+Shift+V pastes plain text, a clipboard image becomes an attachment', async ({ app: page }) => {
+    await openPage(page, 'Lineaarialgebra')
+    const ed = page.locator('.pane').last().locator('.ed').first()
+    await ed.locator('.ProseMirror > p').first().dblclick()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.evaluate(() => navigator.clipboard.writeText('**lihava** ja *kursiivi*'))
+    await page.keyboard.press('Control+v')
+    await expect(ed.locator('strong', { hasText: 'lihava' })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await page.evaluate(() => navigator.clipboard.writeText('**ei lihava**'))
+    await page.keyboard.press('Control+Shift+v')
+    await expect(ed.locator('p', { hasText: '**ei lihava**' })).toBeVisible()
+    // an image on the clipboard is saved as an attachment next to the page
+    await page.keyboard.press('Enter')
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 8
+      c.getContext('2d')!.fillRect(0, 0, 8, 8)
+      const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'))
+      const dt = new DataTransfer()
+      dt.items.add(new File([blob], 'leike.png', { type: 'image/png' }))
+      document.querySelector('.ed.editing .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    })
+    await page.keyboard.press('Escape')
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/!\[\[_liitteet\/[^\]]+\.png\]\]/)
+    const b = await body('Lineaarialgebra')
+    expect(b).toContain('**lihava** ja *kursiivi*')
+    expect(b).toContain('\\*\\*ei lihava\\*\\*')
+    await expect(ed.locator('img')).toBeVisible()
+  })
+})
+
+test('files that are opened but not edited stay byte-identical, also with unknown Markdown', async ({ app: page }) => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { call } = await import('./fixture')
+  const vault: string = (await call('app_info')).vault
+  // an invented page with Markdown the editor does not model
+  const odd = [
+    '---',
+    'id: q0dd7m4rkd',
+    'title: Outo muotoilu',
+    '---',
+    'Otsikko alleviivattuna',
+    '======================',
+    '',
+    'Alaviite[^1] ja <kbd>Ctrl</kbd>   kolme välilyöntiä.  ',
+    '',
+    '[^1]: Alaviitteen teksti.',
+    '',
+    '* tähti',
+    '+ plus',
+    '',
+    '<details><summary>Lisää</summary>piilossa</details>',
+    '',
+    '    sisennetty koodi',
+    '',
+    'Viimeinen rivi ilman rivinvaihtoa',
+  ].join('\r\n')
+  fs.writeFileSync(path.join(vault, 'Outo muotoilu.md'), odd)
+  await expect.poll(async () => Object.values((await call('graph')).pages).some((p: any) => p.title === 'Outo muotoilu')).toBe(true)
+  const files = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name.startsWith('.') ? [] : e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]))
+  const before = new Map(files(vault).map((f) => [f, fs.readFileSync(f)]))
+  const g = await call('graph')
+  for (const p of Object.values(g.pages) as any[]) {
+    await openPage(page, p.title)
+    await page.waitForTimeout(150)
+  }
+  await page.locator('[data-tab=map]').click()
+  await page.waitForTimeout(800)
+  const after = files(vault)
+  expect(after.sort()).toEqual([...before.keys()].sort())
+  for (const f of after) expect(fs.readFileSync(f).equals(before.get(f)!), f).toBe(true)
+  expect(fs.readFileSync(path.join(vault, 'Outo muotoilu.md'), 'utf8')).toBe(odd)
+})

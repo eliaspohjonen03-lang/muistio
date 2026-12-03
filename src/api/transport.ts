@@ -40,11 +40,14 @@ function startEvents() {
     import('@tauri-apps/api/event').then(({ listen }) => listen('core-event', (e) => listeners.forEach((l) => l(e.payload))))
     return
   }
+  // devserver: broadcast long-poll; `since` is the last event number seen
+  let since: number | null = null
   const loop = async () => {
     for (;;) {
       try {
-        const r = await fetch(`${devBase()}/events`)
-        const items = (await r.json()) as any[]
+        const r = await fetch(`${devBase()}/events${since === null ? '' : `?since=${since}`}`)
+        const { seq, items } = (await r.json()) as { seq: number; items: any[] }
+        since = seq
         items.forEach((it) => listeners.forEach((l) => l(it)))
       } catch {
         await new Promise((res) => setTimeout(res, 2000))

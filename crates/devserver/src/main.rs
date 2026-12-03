@@ -17,6 +17,12 @@ fn header(k: &str, v: &str) -> Header {
     Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap()
 }
 
+#[derive(Default)]
+struct Events {
+    seq: u64,
+    items: VecDeque<(u64, Value)>,
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut data = std::env::temp_dir().join("muistikartta-dev");
@@ -35,12 +41,20 @@ fn main() {
         }
     }
     let api = Api::new(&data, env!("CARGO_PKG_VERSION"));
-    let events: Arc<(Mutex<VecDeque<Value>>, Condvar)> = Arc::new((Mutex::new(VecDeque::new()), Condvar::new()));
+    // Events are broadcast like Tauri's emit: each has a sequence number and
+    // every client asks for the ones after the last it saw (/events?since=N).
+    let events: Arc<(Mutex<Events>, Condvar)> = Arc::new((Mutex::new(Events::default()), Condvar::new()));
     {
         let ev = events.clone();
         api.set_notify(Arc::new(move |v| {
             let (m, c) = &*ev;
-            m.lock().unwrap().push_back(v);
+            let mut e = m.lock().unwrap();
+            e.seq += 1;
+            let n = e.seq;
+            e.items.push_back((n, v));
+            while e.items.len() > 500 {
+                e.items.pop_front();
+            }
             c.notify_all();
         }));
     }
@@ -87,16 +101,25 @@ fn main() {
                     Response::from_string(out.to_string()).with_header(cors).with_header(header("Content-Type", "application/json")),
                 );
             } else if path == "/events" {
+                let since: Option<u64> = url
+                    .split_once("since=")
+                    .and_then(|(_, v)| v.split('&').next())
+                    .and_then(|v| v.parse().ok());
                 let (m, c) = &*events;
-                let mut q = m.lock().unwrap();
-                if q.is_empty() {
-                    q = c.wait_timeout(q, Duration::from_secs(20)).unwrap().0;
+                let mut e = m.lock().unwrap();
+                // a new client (no since) only learns the current position
+                if let Some(since) = since {
+                    if e.seq <= since {
+                        e = c.wait_timeout_while(e, Duration::from_secs(20), |e| e.seq <= since).unwrap().0;
+                    }
                 }
-                let items: Vec<Value> = q.drain(..).collect();
-                drop(q);
-                let _ = req.respond(
-                    Response::from_string(Value::Array(items).to_string()).with_header(cors).with_header(header("Content-Type", "application/json")),
-                );
+                let items: Vec<Value> = match since {
+                    Some(since) => e.items.iter().filter(|(n, _)| *n > since).map(|(_, v)| v.clone()).collect(),
+                    None => vec![],
+                };
+                let out = json!({ "seq": e.seq, "items": items });
+                drop(e);
+                let _ = req.respond(Response::from_string(out.to_string()).with_header(cors).with_header(header("Content-Type", "application/json")));
             } else if let Some(rest) = path.strip_prefix("/asset/") {
                 let rest = percent_encoding::percent_decode_str(rest).decode_utf8_lossy().into_owned();
                 let (id, rel) = rest.split_once('/').unwrap_or((&rest, ""));

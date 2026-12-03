@@ -84,6 +84,9 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       ),
       editable: false,
       immediatelyRender: true,
+      // Markdown on paste is read by handlePaste below; TipTap's own paste rules
+      // would also turn **x** into bold on Ctrl+Shift+V (plain text paste)
+      enablePasteRules: false,
       shouldRerenderOnTransaction: false,
       editorProps: {
         attributes: { 'aria-label': id, spellcheck: 'true' },
@@ -100,6 +103,8 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
             files.forEach((f) => insertFile(f))
             return true
           }
+          // Ctrl+Shift+V: ProseMirror pastes plain text as such (no Markdown, no HTML)
+          if ((view as any).input?.shiftKey) return false
           if (cd.types.includes('text/html') || !cd.types.includes('text/plain')) return false
           const text = cd.getData('text/plain')
           if (!/[\n#*_`\[\]>|=~]/.test(text)) return false
