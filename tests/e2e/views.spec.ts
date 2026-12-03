@@ -126,3 +126,39 @@ test('map: pinch with two fingers zooms', async ({ app: page }) => {
   await page.waitForTimeout(300)
   expect(await dist()).toBeGreaterThan(d0 * 2)
 })
+
+test('the connecting line follows when the page is scrolled', async ({ app: page }) => {
+  // make the first page long enough to scroll
+  const id = await idOf('Sähkösuunnitelma')
+  const p = await call('page_get', { id })
+  const filler = Array.from({ length: 40 }, (_, i) => `Täyterivi ${i + 1}.`).join('\n\n')
+  await call('page_save', { id, body: filler + '\n\n' + p.body, baseHash: p.hash })
+  await openPage(page, 'Sähkösuunnitelma')
+  const first = page.locator('.pane').last()
+  await first.locator('a.wl', { hasText: 'Budjetti 2027' }).first().scrollIntoViewIfNeeded()
+  await first.locator('a.wl', { hasText: 'Budjetti 2027' }).first().click()
+  await expect(page.locator('.pane')).toHaveCount(2)
+  const line = page.locator('.conn-svg path').first()
+  await expect(line).toHaveCount(1)
+  const d0 = await line.getAttribute('d')
+  await page.locator('.pane').first().locator('.ps').evaluate((el) => el.scrollBy(0, -80))
+  await expect.poll(() => line.getAttribute('d')).not.toBe(d0)
+  // the line starts at the link's new place
+  const link = (await page.locator('.pane').first().locator('a.wl', { hasText: 'Budjetti 2027' }).first().boundingBox())!
+  const start = (await line.getAttribute('d'))!.match(/M\s*([\d.]+)[ ,]([\d.]+)/)!
+  const svg = (await page.locator('.conn-svg').boundingBox())!
+  expect(Math.abs(svg.y + parseFloat(start[2]) - (link.y + link.height / 2))).toBeLessThan(20)
+})
+
+test('map: line choices in the custom mode toggle and are remembered', async ({ app: page }) => {
+  await page.locator('[data-tab=map]').click()
+  await page.getByRole('group', { name: 'Map mode' }).getByRole('button', { name: 'Custom', exact: true }).click()
+  const lines = page.getByRole('group', { name: 'Lines shown' })
+  const refs = lines.getByRole('button', { name: 'References' })
+  const before = await refs.getAttribute('aria-pressed')
+  await refs.click()
+  await expect(refs).not.toHaveAttribute('aria-pressed', before!)
+  await page.reload()
+  await page.locator('[data-tab=map]').click()
+  await expect(page.getByRole('group', { name: 'Lines shown' }).getByRole('button', { name: 'References' })).not.toHaveAttribute('aria-pressed', before!)
+})
