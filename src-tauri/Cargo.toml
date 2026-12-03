@@ -1,0 +1,25 @@
+[package]
+name = "muistikartta"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Muistikartta – local notes with hierarchy and references"
+
+[lib]
+name = "muistikartta_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+muistikartta-core = { path = "../crates/core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-process = "2"
+serde_json = "1"
+percent-encoding = "2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"

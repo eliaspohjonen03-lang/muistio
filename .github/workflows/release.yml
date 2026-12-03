@@ -1,0 +1,48 @@
+name: Release
+
+# Builds the Windows installer (NSIS) and the updater files when a version
+# tag such as v1.2.0 is pushed, and publishes them as a GitHub Release.
+# Signing keys come only from repository secrets – never from the repo.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Version from tag into tauri.conf.json and package.json
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          $c = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $c.version = $v
+          $c.plugins.updater.pubkey = "${{ secrets.TAURI_UPDATER_PUBKEY }}"
+          if (-not $c.plugins.updater.pubkey) { throw "Secret TAURI_UPDATER_PUBKEY is missing (see README)" }
+          $c | ConvertTo-Json -Depth 32 | Set-Content src-tauri/tauri.conf.json -Encoding utf8
+          npm version $v --no-git-tag-version --allow-same-version
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Muistikartta ${{ github.ref_name }}
+          releaseBody: "Katso muutokset alta. Asennus: lataa Muistikartta_*_x64-setup.exe. Windows SmartScreen voi varoittaa: Lisätietoja → Suorita silti."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --bundles nsis

@@ -1,0 +1,111 @@
+{
+  "app": { "name": "Muistikartta" },
+  "tabs": { "pages": "Sivut", "map": "Kartta", "tree": "Puu", "search": "Haku", "settings": "Asetukset" },
+  "common": {
+    "close": "Sulje", "cancel": "Peru", "ok": "OK", "done": "Valmis", "undo": "Kumoa", "open": "Avaa", "delete": "Poista",
+    "restore": "Palauta", "back": "Takaisin", "save": "Tallenna", "create": "Luo", "none": "–", "loading": "Ladataan…",
+    "untitled": "Uusi sivu", "newSubpage": "Uusi alaosio", "yes": "Kyllä", "no": "Ei", "error": "Virhe: {msg}"
+  },
+  "welcome": {
+    "title": "Tervetuloa Muistikarttaan",
+    "intro": "Muistiinpanot tallentuvat tavallisina Markdown-tiedostoina omaan kansioosi. Valitse kansio, jota sovellus käyttää.",
+    "choose": "Valitse muistiinpanokansio",
+    "example": "Luo esimerkkikansio",
+    "pathLabel": "Kansion polku",
+    "openPath": "Avaa kansio"
+  },
+  "pages": {
+    "connections": "Yhteydet", "closePage": "Sulje sivu", "back": "Takaisin", "sideTree": "Sivupuu", "sideTitle": "Sivut",
+    "newHere": "Uusi sivu tähän", "multi": "Alaosiona usealla sivulla", "inNParents": "alaosiona {n} sivulla",
+    "nSubpages": "{n} alaosiota", "oneSubpage": "1 alaosio", "also": "myös: {list}", "openBeside": "Avaa rinnalle",
+    "toggle": "Avaa tai sulje", "drag": "Raahaa toiseen kohtaan", "addSub": "+ Alaosio",
+    "attachExisting": "Liitä olemassa oleva sivu alaosioksi", "inlineSubs": "Tekstissä mainitut alaosiot",
+    "emptyHint": "Kaksoisnapauta ja kirjoita…", "editHint": "Kirjoita tähän… [[ lisää linkin, # tagin",
+    "brokenWarn": "Sivun alkutiedot (frontmatter) ovat rikki, joten sivu on vain luettavissa. Korjaa tiedosto toisella ohjelmalla: {msg}",
+    "noPages": "Ei sivuja vielä. Luo ensimmäinen sivu.", "firstPage": "+ Uusi sivu",
+    "detached": "Alaosio irrotettu", "moved": "Sivu siirretty", "renameHint": "Kaksoisklikkaa muokataksesi nimeä",
+    "conflictTitle": "Sivua on muutettu toisella ohjelmalla",
+    "conflictText": "Tiedosto muuttui levyllä, kun muokkasit sitä. Valitse kumpi versio jää voimaan. Toinen versio säilyy versiohistoriassa.",
+    "keepMine": "Pidä minun versioni", "takeDisk": "Ota levyn versio", "mine": "Minun versioni", "disk": "Levyllä",
+    "missingLink": "Sivua ei ole – klikkaa luodaksesi", "pathRoot": "Ylin taso", "showSpine": "Näytä {title}"
+  },
+  "conn": {
+    "title": "Yhteydet", "parents": "Yläsivut", "linksOut": "Viittaa", "backlinks": "Viittaukset tänne", "siblings": "Sisarsivut",
+    "showOnMap": "Näytä kartalla", "file": "Tiedosto levyllä", "openFolder": "Avaa kansio", "history": "Versiohistoria",
+    "delete": "Poista", "color": "Haaran väri", "resetColor": "Oletusväri", "noFolderOpen": "Kansion avaaminen toimii vain sovelluksessa."
+  },
+  "toolbar": {
+    "label": "Muotoilu", "link": "Linkki", "tag": "Tagi", "list": "Lista", "bullet": "Luettelomerkit", "numbers": "Numerot",
+    "letters": "Kirjaimet", "roman": "Roomalaiset numerot", "outdent": "Ulonna (Shift+Tab)", "indent": "Sisennä (Tab)",
+    "heading": "Otsikko", "h1": "Otsikko 1", "h2": "Otsikko 2", "h3": "Otsikko 3", "paragraph": "Tavallinen teksti",
+    "bold": "Lihavointi", "italic": "Kursiivi", "strike": "Yliviivaus", "highlight": "Korostus", "table": "Taulukko",
+    "task": "Tehtävä", "quote": "Lainaus", "code": "Koodi", "image": "Kuva", "drawing": "Piirros", "audio": "Ääni",
+    "video": "Video", "subpage": "+ Alaosio", "fromSelection": "Valinnasta alaosio", "selectFirst": "Maalaa ensin tekstiä",
+    "done": "Valmis", "addRow": "+ Rivi", "addCol": "+ Sarake", "delRow": "− Rivi", "delCol": "− Sarake", "delTable": "Poista taulukko",
+    "webLink": "Linkki verkkosivuun", "url": "Osoite (https://…)"
+  },
+  "picker": {
+    "quick": "Pikahaku", "link": "Lisää linkki", "inline": "Linkitä sivuun (![[ = alaosio tekstin sisään)",
+    "embed": "Lisää alaosio tekstin sisään", "attach": "Liitä sivu alaosioksi", "placeholder": "Kirjoita sivun nimi…",
+    "create": "+ Luo uusi sivu:", "noHits": "Ei osumia", "move": "Siirrä sivu"
+  },
+  "newPage": {
+    "title": "Uusi sivu", "name": "Sivun nimi", "location": "Sijainti", "underPage": "Alaosioksi sivulle {title}",
+    "topLevel": "Ylimmälle tasolle", "chooseTree": "Valitse puusta", "chooseMap": "Valitse kartalta", "create": "Luo sivu",
+    "continue": "Jatka: sijoita puuhun", "pickOnMap": "Napauta sivua, jonka alle uusi sivu tulee: {name}",
+    "placeInTree": "Sijoita {name}: raahaa kortti oikeaan kohtaan tai napauta väliä", "here": "＋ tähän"
+  },
+  "tree": { "filter": "Suodata puuta", "new": "+ Uusi", "menu": "Toiminnot", "rename": "Nimeä uudelleen", "newSub": "Uusi alaosio", "moveHint": "Raahaa siirtääksesi" },
+  "del": {
+    "title": "Poista {title}?", "hasChildren": "Sivulla on {n} alaosiota.", "withChildren": "Poista alaosioineen",
+    "detachChildren": "Irrota alaosiot", "multiParent": "Sivu on alaosiona usealla sivulla.", "onlyHere": "Poista vain tästä kohdasta",
+    "everywhere": "Poista sivu kokonaan", "toast": "Sivu siirretty roskakoriin", "removedHere": "Sivu poistettu tästä kohdasta"
+  },
+  "map": {
+    "modes": "Kartan tila", "tree": "Hierarkia", "both": "Molemmat", "net": "Verkko", "free": "Oma", "withBranch": "Haara mukana",
+    "reset": "Palauta", "lines": "Näytettävät viivat", "lineH": "Hierarkia", "lineS": "Myös toisella sivulla", "lineL": "Viittaukset",
+    "newPage": "+ Uusi sivu", "zoomIn": "Lähennä", "zoomOut": "Loitonna", "center": "Keskitä", "relayout": "Järjestä uudelleen",
+    "legendChild": "alaosio (hierarkia)", "legendShared": "sama alaosio myös toisella sivulla",
+    "legendLink": "viittaus – himmeä, korostuu kun osoitat tai valitset sivun", "dragHint": "Vedä sivuja haluamiisi paikkoihin.",
+    "root": "ylin taso", "counts": "{c} alaosiota · {p} yläsivua · {o} viittausta ulos · {i} sisään", "near": "Hae lähiympäristö",
+    "cluster": "{n} sivua – avaa klikkaamalla", "large": "Suuri aineisto: näytetään ylimmät tasot ja valitun sivun lähiympäristö."
+  },
+  "search": {
+    "placeholder": "Hae: sanoja, #tagi, under:, link:, near:, has:", "recent": "Viimeksi avatut", "hits": "{n} osumaa", "ms": "{ms} ms",
+    "help": "Hakukieli", "helpWord": "nimestä ja tekstistä, myös taivutusmuodot ja alkuosa", "helpPhrase": "sanat tässä järjestyksessä",
+    "helpTag": "tagilla (myös alkuosa)", "helpUnder": "sivun alla missä tahansa syvyydessä", "helpLink": "viittaa sivuun tai sivu viittaa siihen",
+    "helpNear": "enintään 2 askeleen päässä", "helpHas": "sisältää liitteen", "helpTime": "aika", "helpNot": "ei sisällä sanaa",
+    "r_title": "otsikko", "r_text": "teksti", "r_phrase": "lause", "r_fuzzy": "sumea osuma", "r_tag": "#{v}", "r_under": "haarassa {v}",
+    "r_linksTo": "viittaa → {v}", "r_linkedFrom": "viitattu ← {v}", "r_near": "{n} askelta → {v}", "r_near1": "1 askel → {v}",
+    "r_has": "sisältää: {v}", "r_modified": "muokattu {v}", "r_created": "luotu {v}", "r_recent": "viimeksi avattu"
+  },
+  "media": { "image": "kuva", "audio": "ääni", "video": "video", "drawing": "piirros" },
+  "attach": {
+    "drawingTitle": "Piirros", "insert": "Lisää sivulle", "saveDrawing": "Tallenna piirros", "record": "Nauhoita", "stop": "Lopeta",
+    "recording": "Nauhoitetaan… {s} s", "fromFile": "Valitse tiedosto", "audioTitle": "Ääni", "noMic": "Mikrofonia ei voitu avata.",
+    "loadingEditor": "Ladataan piirroseditoria…", "dropHere": "Pudota tiedosto sivulle"
+  },
+  "history": {
+    "title": "Versiohistoria", "none": "Ei aiempia versioita.", "current": "Nykyinen", "preview": "Esikatselu", "diff": "Erot nykyiseen",
+    "restore": "Palauta tämä versio", "restored": "Versio palautettu"
+  },
+  "settings": {
+    "title": "Asetukset", "theme": "Teema", "light": "Vaalea", "dark": "Tumma", "lang": "Kieli", "vault": "Muistiinpanokansio",
+    "change": "Vaihda kansio", "trash": "Roskakori", "trashEmpty": "Roskakori on tyhjä.", "emptyTrash": "Tyhjennä roskakori",
+    "purge": "Poista lopullisesti", "keep": "Säilytysaika", "days": "{n} päivää", "historyKeep": "Versiohistorian säilytys",
+    "howSaved": "Näin muistiinpanot tallentuvat", "version": "Versio {v}", "checkUpdates": "Tarkista päivitykset",
+    "upToDate": "Sovellus on ajan tasalla.", "updateAvailable": "Päivitys saatavilla: versio {v}", "whatsNew": "Mitä uutta",
+    "install": "Asenna", "installing": "Asennetaan…", "updatesOnlyApp": "Päivitykset toimivat asennetussa sovelluksessa.",
+    "rebuild": "Rakenna hakuindeksi uudelleen", "rebuilt": "Indeksi rakennettu uudelleen", "deletedAt": "poistettu {t}",
+    "devices": "Laitteet ja paritus", "devicesV2": "Puhelimen paritus tulee versiossa 2.", "privacy": "Ei telemetriaa. Sovellus ottaa yhteyttä verkkoon vain päivitystarkistusta varten."
+  },
+  "howto": {
+    "title": "Näin muistiinpanot tallentuvat",
+    "p1": "Jokainen sivu on tavallinen Markdown-tiedosto muistiinpanokansiossa. Sivu, jolla on alaosioita, on kansio, jonka sisällä on samanniminen tiedosto.",
+    "p2": "Alaosio on sivu, joka on upotettu yläsivunsa tekstiin merkinnällä ![[tunniste|Nimi]]. Viittaus on [[tunniste|Nimi]]. Tunniste ei muutu koskaan, joten nimen voi vaihtaa rikkomatta linkkejä.",
+    "p3": "Liitteet ovat _liitteet-kansiossa. Sovelluksen omat tiedot (versiohistoria, roskakori, muutosloki) ovat .muistikartta-kansiossa. Hakuindeksi on sovelluksen datakansiossa ja rakennetaan tarvittaessa uudelleen.",
+    "tree": "Kansiorakenne", "example": "Esimerkkitiedosto"
+  },
+  "update": { "available": "Päivitys saatavilla: versio {v}", "install": "Asenna", "later": "Myöhemmin" },
+  "fab": { "new": "Uusi sivu" }
+}

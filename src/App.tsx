@@ -1,0 +1,204 @@
+import { useEffect, useRef, lazy, Suspense } from 'react'
+import { useStore, setState, getState, type View } from './state/store'
+import { useT } from './i18n'
+import { setView, back, newPageDialog, closePane, renamePage, updatePane } from './state/actions'
+import { Modals } from './components/Modals'
+import { Toasts } from './components/Toasts'
+import { Welcome } from './views/Welcome'
+import { PagesView } from './views/PagesView'
+import { TreeView } from './views/TreeView'
+import { SearchView } from './views/SearchView'
+import { SettingsView } from './views/SettingsView'
+import { open as openModal, anyOpen } from './state/modals'
+import { install } from './state/updates'
+import { G } from './state/graph'
+
+const MapView = lazy(() => import('./views/MapView'))
+
+const TABS: { v: View; k: string }[] = [
+  { v: 'pages', k: 'tabs.pages' },
+  { v: 'map', k: 'tabs.map' },
+  { v: 'tree', k: 'tabs.tree' },
+  { v: 'search', k: 'tabs.search' },
+  { v: 'settings', k: 'tabs.settings' },
+]
+
+function PhoneTitle() {
+  const t = useT()
+  const panes = useStore((s) => s.panes)
+  const gv = useStore((s) => s.graph)
+  const theme = useStore((s) => s.theme)
+  const top = panes[panes.length - 1]
+  const g = new G(gv, theme)
+  const ref = useRef<HTMLHeadingElement>(null)
+  const title = top ? g.title(top.id) : ''
+  const conn = top ? g.links(top.id).length + g.backlinks(top.id).length + g.parents(top.id).length : 0
+  return (
+    <>
+      <button className="hb hback" aria-label={t('common.back')} onClick={back} style={{ visibility: panes.length > 1 ? 'visible' : 'hidden' }}>
+        ‹
+      </button>
+      <h1
+        ref={ref}
+        title={t('pages.renameHint')}
+        onDoubleClick={(e) => {
+          const el = e.currentTarget
+          if (!top || el.isContentEditable) return
+          el.contentEditable = 'true'
+          el.focus()
+          const r = document.createRange()
+          r.selectNodeContents(el)
+          getSelection()?.removeAllRanges()
+          getSelection()?.addRange(r)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') {
+            e.preventDefault()
+            if (e.key === 'Escape') e.currentTarget.textContent = title
+            e.currentTarget.blur()
+          }
+        }}
+        onBlur={(e) => {
+          const el = e.currentTarget
+          if (!el.isContentEditable) return
+          el.contentEditable = 'false'
+          if (top) renamePage(top.id, el.textContent ?? '')
+        }}
+        suppressContentEditableWarning
+      >
+        {title}
+      </h1>
+      {top && (
+        <button className={'hb hconn' + (top.sheet ? ' on' : '')} onClick={() => updatePane(top.key, (p) => ({ sheet: p.sheet ? null : 'conn' }))}>
+          {t('pages.connections')} {conn}
+        </button>
+      )}
+    </>
+  )
+}
+
+function DesktopTitle() {
+  const panes = useStore((s) => s.panes)
+  const titles = useStore((s) => s.graph.pages)
+  const top = panes[panes.length - 1]
+  return <h1 className="dtitle">{top ? titles[top.id]?.title ?? '' : ''}</h1>
+}
+
+export function App() {
+  const t = useT()
+  const ready = useStore((s) => s.ready)
+  const vault = useStore((s) => s.vault)
+  const view = useStore((s) => s.view)
+  const narrow = useStore((s) => s.narrow)
+  const editing = useStore((s) => s.editing)
+  const update = useStore((s) => s.update)
+  const installing = useStore((s) => s.installing)
+  const appRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = appRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      const n = el.clientWidth < 700
+      if (n !== getState().narrow) setState({ narrow: n })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ready])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+      if (!mod || anyOpen()) return
+      const k = e.key.toLowerCase()
+      if (k === 'p') {
+        e.preventDefault()
+        openModal({ kind: 'picker', mode: 'quick' })
+      } else if (k === 'n' && !e.shiftKey) {
+        e.preventDefault()
+        newPageDialog(getState().view)
+      } else if (k === 'w') {
+        const p = getState().panes
+        if (getState().view === 'pages' && p.length > 1) {
+          e.preventDefault()
+          closePane(p.length - 1)
+        }
+      }
+    }
+    addEventListener('keydown', onKey)
+    // track editing state for the floating + button
+    const onFocus = () => {
+      const a = document.activeElement as HTMLElement | null
+      const ed = !!(a && (a.isContentEditable || a.closest?.('.ProseMirror')))
+      if (ed !== getState().editing) setState({ editing: ed })
+    }
+    document.addEventListener('focusin', onFocus)
+    document.addEventListener('focusout', () => setTimeout(onFocus, 0))
+    return () => {
+      removeEventListener('keydown', onKey)
+      document.removeEventListener('focusin', onFocus)
+    }
+  }, [])
+
+  if (!ready) return <div className="welcome note-s">{t('common.loading')}</div>
+  if (!vault)
+    return (
+      <>
+        <Welcome />
+        <Modals />
+        <Toasts />
+      </>
+    )
+
+  return (
+    <div className={'app' + (editing ? ' editing' : '') + (narrow ? ' narrow' : '')} data-view={view} ref={appRef}>
+      <header className="top">
+        {view === 'pages' && (narrow ? <PhoneTitle /> : <DesktopTitle />)}
+        <nav className="tabs" role="tablist" aria-label={t('app.name')}>
+          {TABS.map((tb) => (
+            <button key={tb.v} role="tab" aria-selected={view === tb.v} onClick={() => setView(tb.v)} data-tab={tb.v}>
+              {tb.v === 'settings' ? '⚙ ' : ''}
+              {t(tb.k)}
+            </button>
+          ))}
+        </nav>
+        <span className="grow" />
+      </header>
+      <main className="main">
+        {view === 'pages' && <PagesView />}
+        {view === 'map' && (
+          <Suspense fallback={<div className="note-s" style={{ padding: 20 }}>{t('common.loading')}</div>}>
+            <MapView />
+          </Suspense>
+        )}
+        {view === 'tree' && <TreeView />}
+        {view === 'search' && <SearchView />}
+        {view === 'settings' && <SettingsView />}
+      </main>
+      <button className="fab" aria-label={t('fab.new')} onClick={() => newPageDialog(getState().view)}>
+        +
+      </button>
+      {update && (
+        <div className="upd" role="status">
+          <b>{t('update.available', { v: update.version })}</b>
+          {update.notes && (
+            <details>
+              <summary>{t('settings.whatsNew')}</summary>
+              <div className="note-s" style={{ whiteSpace: 'pre-wrap', maxWidth: 360 }}>
+                {update.notes}
+              </div>
+            </details>
+          )}
+          <button className="btn" disabled={installing} onClick={install}>
+            {installing ? t('settings.installing') : t('update.install')}
+          </button>
+          <button className="btn ghost" onClick={() => setState({ update: null })}>
+            {t('update.later')}
+          </button>
+        </div>
+      )}
+      <Modals />
+      <Toasts />
+    </div>
+  )
+}

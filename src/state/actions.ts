@@ -1,0 +1,307 @@
+import { api, onCoreEvent, isTauri, type Graph } from '../api'
+import { getState, setState, toast, newPane, type View, type Pane } from './store'
+import { G } from './graph'
+import { systemLang, translate } from '../i18n'
+import { open as openModal } from './modals'
+
+export const t = (k: string, v?: Record<string, string | number>) => translate(getState().lang, k, v)
+export const graph = () => new G(getState().graph, getState().theme)
+
+/** Listeners for pages changed on disk (open editors reload). */
+const diskListeners = new Set<(ids: string[]) => void>()
+export function onDiskChange(f: (ids: string[]) => void) {
+  diskListeners.add(f)
+  return () => diskListeners.delete(f)
+}
+
+export async function boot() {
+  const info = await api.info()
+  const s = info.settings
+  const lang = s.lang ?? systemLang()
+  let theme = s.theme
+  if (!theme) {
+    theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    await api.setSettings({ theme })
+  }
+  applyTheme(theme)
+  document.documentElement.lang = lang
+  setState({ settings: { ...s, theme }, lang, theme, version: info.version })
+  onCoreEvent((ev) => {
+    if (ev?.type === 'vault-changed') {
+      reloadGraph()
+      const r = ev.report || {}
+      const ids = [...(r.changed || []), ...(r.moved || [])]
+      diskListeners.forEach((f) => f(ids))
+    }
+  })
+  let vault = info.vault
+  if (!vault && s.vault) {
+    try {
+      const r = await api.openLast()
+      vault = r?.root ?? null
+    } catch {
+      vault = null
+    }
+  }
+  if (vault) await afterOpen(vault)
+  setState({ ready: true })
+  if (isTauri) import('./updates').then((m) => m.autoCheck())
+}
+
+export function applyTheme(theme: 'light' | 'dark') {
+  document.documentElement.dataset.theme = theme
+}
+
+export async function afterOpen(vault: string) {
+  setState({ vault })
+  await reloadGraph()
+  const g = graph()
+  const recent = (getState().settings?.recent ?? []).filter((r) => g.has(r))
+  const first = recent[0] ?? g.top()[0]
+  if (first && getState().panes.length === 0) setState({ panes: [newPane(first)] })
+}
+
+let reloading: Promise<void> | null = null
+let again = false
+export async function reloadGraph() {
+  if (reloading) {
+    again = true
+    return reloading
+  }
+  reloading = (async () => {
+    do {
+      again = false
+      const g: Graph = await api.graph()
+      setState((s) => ({
+        graph: g,
+        graphVer: s.graphVer + 1,
+        // drop panes whose page vanished
+        panes: s.panes.filter((p) => g.pages[p.id]),
+      }))
+    } while (again)
+  })()
+  try {
+    await reloading
+  } finally {
+    reloading = null
+  }
+}
+
+export async function setSettings(patch: Record<string, any>) {
+  await api.setSettings(patch)
+  setState((s) => ({ settings: s.settings ? { ...s.settings, ...patch } : s.settings }))
+  if (patch.theme) {
+    applyTheme(patch.theme)
+    setState({ theme: patch.theme })
+  }
+  if (patch.lang) {
+    document.documentElement.lang = patch.lang
+    setState({ lang: patch.lang })
+  }
+}
+
+export function setView(v: View) {
+  setState({ view: v })
+}
+
+function touch(id: string) {
+  api.touch(id).catch(() => {})
+  setState((s) => ({
+    settings: s.settings ? { ...s.settings, recent: [id, ...s.settings.recent.filter((r) => r !== id)].slice(0, 30) } : s.settings,
+  }))
+}
+
+/** Opens a page alone (replaces open pages). */
+export function openOnly(id: string, focusTitle = false) {
+  touch(id)
+  setState({ panes: [newPane(id, null, { focusTitle })], view: 'pages' })
+}
+
+/** Opens `id` next to pane `k`; panes right of `k` close. */
+export function openFrom(k: number, id: string, fromKey: string | null, focusTitle = false) {
+  touch(id)
+  setState((s) => ({ panes: [...s.panes.slice(0, k + 1), newPane(id, fromKey, { focusTitle })], view: 'pages' }))
+}
+
+export function updatePane(key: number, patch: Partial<Pane> | ((p: Pane) => Partial<Pane>)) {
+  setState((s) => ({ panes: s.panes.map((p) => (p.key === key ? { ...p, ...(typeof patch === 'function' ? patch(p) : patch) } : p)) }))
+}
+
+export function closePane(k: number) {
+  setState((s) => {
+    if (s.panes.length <= 1) return {}
+    if (k === 0) {
+      const rest = s.panes.slice(1)
+      rest[0] = { ...rest[0], from: null }
+      return { panes: rest }
+    }
+    return { panes: s.panes.slice(0, k) }
+  })
+}
+
+export function back() {
+  setState((s) => (s.panes.length > 1 ? { panes: s.panes.slice(0, -1) } : {}))
+}
+
+export function topPaneId(): string | null {
+  const p = getState().panes
+  return p.length ? p[p.length - 1].id : null
+}
+
+function errToast(e: unknown) {
+  toast(t('common.error', { msg: String((e as any)?.message ?? e) }))
+}
+
+/** Creates a page; returns its id. */
+export async function createPage(opts: { title: string; parent?: string | null; before?: string | null; embed?: boolean; body?: string }) {
+  try {
+    const { id } = await api.create(opts)
+    await reloadGraph()
+    setState({ freshId: id })
+    return id
+  } catch (e) {
+    errToast(e)
+    return null
+  }
+}
+
+/** New subpage at the end of `parent` and opened beside the pane `k`. */
+export async function newSubpage(k: number, parent: string, before: string | null = null) {
+  const id = await createPage({ title: t('common.newSubpage'), parent, before, embed: true })
+  if (!id) return
+  const panes = getState().panes
+  const pk = panes.findIndex((p) => p.id === parent)
+  if (pk >= 0) {
+    updatePane(panes[pk].key, (p) => ({ open: [...p.open, `${parent}/${id}`] }))
+    openFrom(pk, id, `sub:${parent}/${id}`, true)
+  } else {
+    setState({ panes: [newPane(parent, null, { open: [`${parent}/${id}`] }), newPane(id, `sub:${parent}/${id}`, { focusTitle: true })], view: 'pages' })
+  }
+  void k
+}
+
+/** Creates a page at a position in the tree: under `parent` before `before`. */
+export async function newAt(parent: string | null, before: string | null) {
+  const id = await createPage({ title: t('common.untitled'), parent, before, embed: true })
+  if (!id) return
+  if (parent) {
+    const panes = getState().panes
+    const pk = panes.findIndex((p) => p.id === parent)
+    if (pk >= 0) {
+      updatePane(panes[pk].key, (p) => ({ open: [...p.open, `${parent}/${id}`] }))
+      openFrom(pk, id, `sub:${parent}/${id}`, true)
+    } else {
+      setState({ panes: [newPane(parent, null, { open: [`${parent}/${id}`] }), newPane(id, `sub:${parent}/${id}`, { focusTitle: true })], view: 'pages' })
+    }
+  } else openOnly(id, true)
+}
+
+export async function renamePage(id: string, title: string) {
+  const tt = title.replace(/\s+/g, ' ').trim()
+  if (!tt || tt === graph().title(id)) return
+  try {
+    await api.rename(id, tt)
+    await reloadGraph()
+  } catch (e) {
+    errToast(e)
+  }
+}
+
+/** Delete flow with the questions from the spec. `fromParent` = where the user acted. */
+export async function deletePage(id: string, fromParent: string | null = null) {
+  const g = graph()
+  const title = g.title(id)
+  const parents = g.parents(id)
+  if (parents.length > 1) {
+    const v = await openModal<string | null>({
+      kind: 'choice',
+      title: t('del.title', { title }),
+      text: t('del.multiParent'),
+      options: [
+        { value: 'here', label: t('del.onlyHere') },
+        { value: 'all', label: t('del.everywhere'), danger: true },
+      ],
+    })
+    if (!v) return
+    if (v === 'here') {
+      const from = fromParent && parents.includes(fromParent) ? fromParent : parents[parents.length - 1]
+      try {
+        await api.unembed(from, id)
+        await reloadGraph()
+        toast(t('del.removedHere'), {
+          label: t('common.undo'),
+          run: async () => {
+            await api.attach(from, id)
+            await reloadGraph()
+          },
+        })
+      } catch (e) {
+        errToast(e)
+      }
+      return
+    }
+  }
+  let mode: 'withChildren' | 'detachChildren' = 'withChildren'
+  const kids = g.kids(id)
+  if (kids.length) {
+    const v = await openModal<string | null>({
+      kind: 'choice',
+      title: t('del.title', { title }),
+      text: t('del.hasChildren', { n: kids.length }),
+      options: [
+        { value: 'detachChildren', label: t('del.detachChildren') },
+        { value: 'withChildren', label: t('del.withChildren'), danger: true },
+      ],
+    })
+    if (!v) return
+    mode = v as any
+  } else if (parents.length <= 1) {
+    const v = await openModal<string | null>({
+      kind: 'choice',
+      title: t('del.title', { title }),
+      options: [{ value: 'yes', label: t('common.delete'), danger: true }],
+    })
+    if (!v) return
+  }
+  try {
+    const { entry } = await api.remove(id, mode)
+    await reloadGraph()
+    toast(t('del.toast'), {
+      label: t('common.undo'),
+      run: async () => {
+        await api.restore(entry)
+        await reloadGraph()
+      },
+    })
+  } catch (e) {
+    errToast(e)
+  }
+}
+
+export async function search(q: string) {
+  setState({ query: q, view: 'search' })
+}
+
+/** Opens the "new page" dialog (Ctrl+N, floating +, map). */
+export async function newPageDialog(origin: View) {
+  const parent = origin === 'pages' ? topPaneId() : null
+  await openModal({ kind: 'newPage', origin, parent })
+}
+
+/** Creates the page chosen in the new page dialog and shows it. */
+export async function createFromDialog(name: string, parent: string | null, origin: View, before: string | null = null) {
+  const id = await createPage({ title: name || t('common.untitled'), parent, before, embed: true })
+  if (!id) return
+  if (origin === 'map') {
+    setState({ view: 'map', mapSelect: id })
+  } else if (origin === 'tree') {
+    setState({ view: 'tree', freshId: id })
+  } else if (parent) {
+    const panes = getState().panes
+    const pk = panes.findIndex((p) => p.id === parent)
+    if (pk >= 0) {
+      updatePane(panes[pk].key, (p) => ({ open: [...p.open, `${parent}/${id}`] }))
+      openFrom(pk, id, `sub:${parent}/${id}`)
+    } else openOnly(id)
+  } else openOnly(id)
+}

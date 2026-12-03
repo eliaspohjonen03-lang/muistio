@@ -61,22 +61,22 @@ Käyttöliittymä ei koskaan näe tiedostopolkuja: liitteet ladataan osoitteesta
 ## Rakennusvaiheet
 
 ### 1. Pohja
-- [ ] Cargo-työtila: core, devserver, src-tauri
-- [ ] Vite + React + TypeScript, i18n (fi.json, en.json)
-- [ ] Teemat: Vaalea kierrevihko (Kalam), Tumma Neon grafiitti (Fredoka, Nunito); fontit @fontsource-paketeista mukaan
-- [ ] GitHub Actions: CI (testit) ja julkaisu (NSIS) tagista
+- [x] Cargo-työtila: core, devserver, src-tauri
+- [x] Vite + React + TypeScript, i18n (fi.json, en.json)
+- [x] Teemat: Vaalea kierrevihko (Kalam), Tumma Neon grafiitti (Fredoka, Nunito); fontit @fontsource-paketeista mukaan
+- [x] GitHub Actions: CI (testit) ja julkaisu (NSIS) tagista
 
 ### 2. Tiedostot
-- [ ] VaultStore + FsVaultStore, atominen kirjoitus
-- [ ] Frontmatter, tunnisteet, kansiosäännöt, nimisäännöt
-- [ ] Merkintöjen jäsennin
-- [ ] Muutosloki, laitetunniste, `docs/FORMAT.md`
-- [ ] Yksikkötestit
+- [x] VaultStore + FsVaultStore, atominen kirjoitus
+- [x] Frontmatter, tunnisteet, kansiosäännöt, nimisäännöt
+- [x] Merkintöjen jäsennin
+- [x] Muutosloki, laitetunniste, `docs/FORMAT.md`
+- [x] Yksikkötestit
 
 ### 3. Indeksi ja ulkoiset muutokset
-- [ ] SQLite + FTS5, vartalohaku
-- [ ] Valvonta (notify, 1 s erä), käynnistystarkistus
-- [ ] Siirto, kopio, kansion kopio, uusi, uudelleennimeys, poisto, muokkaus, rikkinäinen frontmatter + testit
+- [x] SQLite + FTS5, vartalohaku
+- [x] Valvonta (notify, 1 s erä), käynnistystarkistus
+- [x] Siirto, kopio, kansion kopio, uusi, uudelleennimeys, poisto, muokkaus, rikkinäinen frontmatter + testit
 
 ### 4. Sivut-näkymä ja editori
 - [ ] Oma Markdown-jäsennin ↔ ProseMirror, lohkotason lähdetekstin säilytys
