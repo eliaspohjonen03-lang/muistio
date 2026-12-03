@@ -1,0 +1,13 @@
+[package]
+name = "muistikartta-devserver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Development/test bridge: serves the core API over HTTP for the browser and Playwright"
+publish = false
+
+[dependencies]
+muistikartta-core = { path = "../core" }
+tiny_http = "0.12"
+serde_json = "1"
+percent-encoding = "2"

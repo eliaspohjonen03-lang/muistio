@@ -1,0 +1,24 @@
+# build
+/target
+/node_modules
+/dist
+/src-tauri/gen
+/test-results
+/playwright-report
+/tmp
+# secrets – never commit signing keys or env files
+*.key
+*.key.pub.local
+*.jks
+*.keystore
+*.p12
+*.pfx
+.env
+.env.*
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+# local example vault created by `npm run sample`
+/example-vault*

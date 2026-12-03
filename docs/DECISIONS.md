@@ -1,0 +1,28 @@
+# Päätökset
+
+Kirjaukset tilanteista, joita SPEC.md ei yksiselitteisesti ratkaise. Jokainen on linjassa periaatteiden kanssa: tiedostot ovat ainoa tietolähde, käyttäjän tekstiä ei hävitetä, ja käyttöliittymä käsittelee vain sivutunnisteita.
+
+## Arkkitehtuuri
+
+1. **Yksi geneerinen komento.** Tauri-puolella on yksi komento `call(cmd, args)`, joka jakelee komennot ytimen `Api`-moduuliin. Sama jakelija palvelee kehityspalvelinta (`crates/devserver`), joten selain- ja Playwright-testit ajavat täsmälleen samaa Rust-koodia kuin sovellus. Käyttöliittymä ei koskaan saa eikä lähetä tiedostopolkuja; liitteet ladataan osoitteesta `mkasset://localhost/<sivu-id>/<liitteen polku sivun kansiosta>`.
+2. **Muistissa vain metatiedot.** Ydin pitää muistissa sivujen metatiedot (nimi, polku, upotukset, viittaukset, tagit, liitteet). Tekstit luetaan tiedostosta tarvittaessa ja haku tehdään SQLite FTS5:llä. Käynnistyksessä tiedostoja ei lueta, jos koko ja muokkausaika vastaavat indeksiä – näin 20 000 sivun käynnistys pysyy alle 2 sekunnin.
+3. **Indeksi sovelluksen datakansiossa**, nimellä `index-<kansion polun tiiviste>.sqlite`. Jos indeksi on rikki tai eri skeemaversiota, se rakennetaan uudelleen.
+4. **Vartalohaku**: FTS5-tauluun tallennetaan sanojen suomen- ja englanninkieliset vartalot omaan sarakkeeseensa (rust-stemmers). Sana haetaan alkuosana sekä alkuperäisestä tekstistä että vartaloista, joten taivutusmuodot ja alkuosat löytyvät.
+5. **Kehityspalvelin** on vain kehitystä ja testejä varten, eikä sitä paketoida sovellukseen.
+
+## Tiedostomuoto
+
+6. **Ylimmän tason järjestys** tallennetaan `vault.json`:n `order`-kenttään, koska ylimmällä tasolla ei ole yläsivun tekstiä, josta järjestys luettaisiin. Puuttuvat sivut tulevat loppuun aakkosjärjestyksessä.
+7. **Kansio syntyy**, kun sivulle luodaan tai siirretään alaosio, jonka tiedosto tulee sen kansioon (ensisijainen alaosio). Pelkkä toissijainen upotus (`Liitä olemassa oleva sivu`, kun sivulla on jo yläsivu) ei tee kansiota, koska tiedostoa ei siirretä. Kansio puretaan, kun siinä ei ole muuta kuin sivun oma tiedosto ja sen omat liitteet; jos kansiossa on muita (tuntemattomia) tiedostoja, kansiota ei pureta.
+8. **Ylimmän tason sivun liittäminen alaosioksi** siirtää sen tiedoston uuden yläsivun kansioon (sivu ei ole enää ylimmällä tasolla). Muuten sama sivu näkyisi sekä ylimmällä tasolla että yläsivun alla.
+9. **Tekstiin lisätty upotus ylimmän tason sivuun** (`![[` + olemassa oleva sivu) siirtää sivun samoin tämän sivun alle.
+10. **Kansion uudelleennimeäminen Resurssienhallinnassa** nimeää myös kansion sivun (sivun nimi seuraa kansion nimeä), ja kansion sivun tiedoston uudelleennimeäminen nimeää kansion. Näin kansiorakenne pysyy ehjänä.
+11. **Ulkoisesti poistettu sivu** palautetaan roskakoriin indeksiin tallennetusta viimeisimmästä sisällöstä (indeksi säilyttää tiedoston koko tekstin), tai jos sitä ei ole, versiohistorian viimeisimmästä versiosta. Liitteitä ei voi palauttaa, koska niitä ei versioida.
+12. **Kopion tunnistus**: kopioryhmä on ylin uusi kansio, jossa ei ennestään ollut tunnettuja sivuja. Ryhmän sisäiset viittaukset ja upotukset ohjataan kopioihin; yksittäisen tiedoston kopiossa viittauksia ei muuteta.
+13. **`[[Nimi]]` ilman tunnistetta** (esim. toisella ohjelmalla kirjoitettu) ratkaistaan nimen perusteella mutta tiedostoa ei muuteta automaattisesti. Sovelluksen editori kirjoittaa aina `[[id|Nimi]]`.
+14. **Tagin vähimmäisehto**: tagissa on oltava vähintään yksi kirjain, jotta `#1` tai värikoodi `#123456` eivät ole tageja (värikoodi `#e0621b` sisältää kirjaimia ja on siis tagi, jos se kirjoitetaan tekstiin – frontmatterin `color` ei ole tekstiä).
+15. **Rikkinäisen frontmatterin sivu** saa väliaikaisen tunnisteen (`x` + tiivisteen alku), joka ei tallennu tiedostoon. Sivu näytetään vain luettavana varoituksella.
+
+## Käyttöliittymä
+
+(Lisätään vaiheiden edetessä.)
