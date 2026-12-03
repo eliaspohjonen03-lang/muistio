@@ -15,7 +15,14 @@ use std::sync::Arc;
 pub const APP_DIR: &str = ".muistikartta";
 pub const ATT_DIR: &str = "_liitteet";
 pub const FORMAT: i64 = 1;
-const SKIP_DIRS: &[&str] = &[APP_DIR, ATT_DIR, ".git", ".obsidian", "node_modules", ".trash"];
+const SKIP_DIRS: &[&str] = &[
+    APP_DIR,
+    ATT_DIR,
+    ".git",
+    ".obsidian",
+    "node_modules",
+    ".trash",
+];
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -72,7 +79,11 @@ pub struct ReconcileReport {
 
 impl ReconcileReport {
     pub fn is_empty(&self) -> bool {
-        self.changed.is_empty() && self.created.is_empty() && self.removed.is_empty() && self.moved.is_empty() && !self.structure
+        self.changed.is_empty()
+            && self.created.is_empty()
+            && self.removed.is_empty()
+            && self.moved.is_empty()
+            && !self.structure
     }
 }
 
@@ -159,18 +170,25 @@ impl Workspace {
             Ok(b) => serde_json::from_slice(&b).unwrap_or(serde_json::json!({})),
             Err(_) => {
                 let v = serde_json::json!({"format": FORMAT, "created": now_iso(), "order": []});
-                self.store.write(&p, serde_json::to_string_pretty(&v).unwrap().as_bytes())?;
+                self.store
+                    .write(&p, serde_json::to_string_pretty(&v).unwrap().as_bytes())?;
                 v
             }
         };
         let fmt = v.get("format").and_then(|f| f.as_i64()).unwrap_or(FORMAT);
         if fmt > FORMAT {
-            return Err(Error::Invalid(format!("vault format {fmt} is newer than this app supports ({FORMAT})")));
+            return Err(Error::Invalid(format!(
+                "vault format {fmt} is newer than this app supports ({FORMAT})"
+            )));
         }
         self.root_order = v
             .get("order")
             .and_then(|o| o.as_array())
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            })
             .unwrap_or_default();
         Ok(())
     }
@@ -186,7 +204,8 @@ impl Workspace {
         let top = self.top_level();
         self.root_order = top.clone();
         v["order"] = serde_json::json!(top);
-        self.store.write(&p, serde_json::to_string_pretty(&v).unwrap().as_bytes())?;
+        self.store
+            .write(&p, serde_json::to_string_pretty(&v).unwrap().as_bytes())?;
         Ok(())
     }
 
@@ -198,7 +217,9 @@ impl Workspace {
             }
         }
         self.by_path.insert(lc(&m.path), m.id.clone());
-        self.by_title.entry(lc(&m.title)).or_insert_with(|| m.id.clone());
+        self.by_title
+            .entry(lc(&m.title))
+            .or_insert_with(|| m.id.clone());
         self.pages.insert(m.id.clone(), m);
         self.parents = None;
     }
@@ -239,11 +260,24 @@ impl Workspace {
         if let Some(id) = self.by_title.get(&l) {
             return Some(id.clone());
         }
-        let mut c: Vec<&PageMeta> = self.pages.values().filter(|p| lc(&p.title).starts_with(&l)).collect();
+        let mut c: Vec<&PageMeta> = self
+            .pages
+            .values()
+            .filter(|p| lc(&p.title).starts_with(&l))
+            .collect();
         if c.is_empty() {
-            c = self.pages.values().filter(|p| lc(&p.title).contains(&l)).collect();
+            c = self
+                .pages
+                .values()
+                .filter(|p| lc(&p.title).contains(&l))
+                .collect();
         }
-        c.sort_by(|a, b| a.title.len().cmp(&b.title.len()).then(a.title.cmp(&b.title)));
+        c.sort_by(|a, b| {
+            a.title
+                .len()
+                .cmp(&b.title.len())
+                .then(a.title.cmp(&b.title))
+        });
         c.first().map(|p| p.id.clone())
     }
 
@@ -324,7 +358,10 @@ impl Workspace {
     }
 
     pub fn title(&self, id: &str) -> String {
-        self.pages.get(id).map(|p| p.title.clone()).unwrap_or_default()
+        self.pages
+            .get(id)
+            .map(|p| p.title.clone())
+            .unwrap_or_default()
     }
 
     /// The folder this page owns (its subpages live there), if any.
@@ -335,7 +372,10 @@ impl Workspace {
 
     /// Folder where the page's own file (and its `_liitteet`) is.
     pub fn page_dir(&self, id: &str) -> String {
-        self.pages.get(id).map(|p| parent_dir(&p.path).to_string()).unwrap_or_default()
+        self.pages
+            .get(id)
+            .map(|p| parent_dir(&p.path).to_string())
+            .unwrap_or_default()
     }
 
     /// Folder in which a page file at `path` sits as a subpage.
@@ -370,8 +410,18 @@ impl Workspace {
     }
 
     pub fn top_level(&self) -> Vec<String> {
-        let mut top: Vec<String> = self.pages.keys().filter(|id| self.primary_parent(id).is_none()).cloned().collect();
-        let pos: HashMap<&String, usize> = self.root_order.iter().enumerate().map(|(i, x)| (x, i)).collect();
+        let mut top: Vec<String> = self
+            .pages
+            .keys()
+            .filter(|id| self.primary_parent(id).is_none())
+            .cloned()
+            .collect();
+        let pos: HashMap<&String, usize> = self
+            .root_order
+            .iter()
+            .enumerate()
+            .map(|(i, x)| (x, i))
+            .collect();
         top.sort_by(|a, b| {
             let (pa, pb) = (pos.get(a), pos.get(b));
             match (pa, pb) {
@@ -418,7 +468,11 @@ impl Workspace {
         match self.folder_of(id) {
             Some(f) => {
                 let pre = lc(&format!("{f}/"));
-                self.pages.values().filter(|p| p.id != id && lc(&p.path).starts_with(&pre)).map(|p| p.id.clone()).collect()
+                self.pages
+                    .values()
+                    .filter(|p| p.id != id && lc(&p.path).starts_with(&pre))
+                    .map(|p| p.id.clone())
+                    .collect()
             }
             None => vec![],
         }
@@ -445,7 +499,10 @@ impl Workspace {
     // ------------------------------------------------------------------
 
     pub fn read_text(&self, id: &str) -> Result<String> {
-        let p = self.pages.get(id).ok_or_else(|| Error::NotFound(id.into()))?;
+        let p = self
+            .pages
+            .get(id)
+            .ok_or_else(|| Error::NotFound(id.into()))?;
         Ok(String::from_utf8_lossy(&self.store.read(&p.path)?).into_owned())
     }
 
@@ -455,10 +512,20 @@ impl Workspace {
     }
 
     /// Builds metadata from file text. `None` id means the file has no valid id.
-    fn meta_from_text(&self, path: &str, text: &str, mtime: i64, size: u64) -> (Option<String>, PageMeta, String) {
+    fn meta_from_text(
+        &self,
+        path: &str,
+        text: &str,
+        mtime: i64,
+        size: u64,
+    ) -> (Option<String>, PageMeta, String) {
         let hash = sha256_hex(text.as_bytes());
         let mtime_iso = chrono::DateTime::from_timestamp_millis(mtime)
-            .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%dT%H:%M:%S%:z").to_string())
+            .map(|d| {
+                d.with_timezone(&chrono::Local)
+                    .format("%Y-%m-%dT%H:%M:%S%:z")
+                    .to_string()
+            })
             .unwrap_or_else(now_iso);
         match frontmatter::parse(text) {
             Err(e) => {
@@ -479,7 +546,10 @@ impl Workspace {
             Ok(doc) => {
                 let fm = doc.fm.clone().unwrap_or_default();
                 let id = fm.get("id").filter(|i| ids::is_valid_id(i));
-                let title = fm.get("title").filter(|t| !t.trim().is_empty()).unwrap_or_else(|| stem(path).to_string());
+                let title = fm
+                    .get("title")
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or_else(|| stem(path).to_string());
                 let mk = markup::parse(&doc.body);
                 let m = PageMeta {
                     id: id.clone().unwrap_or_default(),
@@ -491,7 +561,14 @@ impl Workspace {
                     hash,
                     mtime,
                     size,
-                    embeds: mk.embeds.iter().map(|e| EmbedRef { id: e.target.clone(), inline: !e.block }).collect(),
+                    embeds: mk
+                        .embeds
+                        .iter()
+                        .map(|e| EmbedRef {
+                            id: e.target.clone(),
+                            inline: !e.block,
+                        })
+                        .collect(),
                     links: mk.links.iter().map(|l| l.target.clone()).collect(),
                     tags: mk.tags,
                     attachments: mk.attachments,
@@ -534,8 +611,19 @@ impl Workspace {
 
     /// Writes a page's full text (atomic), snapshots the previous version,
     /// logs the change and refreshes the model.
-    fn write_page(&mut self, id: &str, text: &str, op: &str, force_snapshot: bool) -> Result<PageMeta> {
-        let path = self.pages.get(id).ok_or_else(|| Error::NotFound(id.into()))?.path.clone();
+    fn write_page(
+        &mut self,
+        id: &str,
+        text: &str,
+        op: &str,
+        force_snapshot: bool,
+    ) -> Result<PageMeta> {
+        let path = self
+            .pages
+            .get(id)
+            .ok_or_else(|| Error::NotFound(id.into()))?
+            .path
+            .clone();
         let prev_hash = self.pages[id].hash.clone();
         if let Ok(old) = self.store.read(&path) {
             if old == text.as_bytes() {
@@ -545,7 +633,14 @@ impl Workspace {
         }
         self.store.write(&path, text.as_bytes())?;
         let m = self.refresh_from_disk(id, &path)?;
-        let _ = changelog::append(self.store.as_ref(), &self.device, id, op, &m.hash, &prev_hash);
+        let _ = changelog::append(
+            self.store.as_ref(),
+            &self.device,
+            id,
+            op,
+            &m.hash,
+            &prev_hash,
+        );
         Ok(m)
     }
 
@@ -588,7 +683,11 @@ impl Workspace {
             .into_iter()
             .map(|e| {
                 let b = basename(&e.path);
-                lc(if e.is_dir { b } else { b.strip_suffix(".md").unwrap_or(b) })
+                lc(if e.is_dir {
+                    b
+                } else {
+                    b.strip_suffix(".md").unwrap_or(b)
+                })
             })
             .collect()
     }
@@ -613,7 +712,11 @@ impl Workspace {
             .collect();
         for id in affected {
             let mut m = self.pages[&id].clone();
-            m.path = if lc(&m.path) == lc(old) { new.to_string() } else { format!("{new}{}", &m.path[old.len()..]) };
+            m.path = if lc(&m.path) == lc(old) {
+                new.to_string()
+            } else {
+                format!("{new}{}", &m.path[old.len()..])
+            };
             if let Ok(st) = self.store.stat(&m.path) {
                 m.mtime = st.mtime;
                 m.size = st.size;
@@ -631,7 +734,12 @@ impl Workspace {
         let referenced: HashSet<String> = self
             .pages
             .get(id)
-            .map(|p| p.attachments.iter().filter_map(|a| a.strip_prefix("_liitteet/").map(String::from)).collect())
+            .map(|p| {
+                p.attachments
+                    .iter()
+                    .filter_map(|a| a.strip_prefix("_liitteet/").map(String::from))
+                    .collect()
+            })
             .unwrap_or_default();
         self.store
             .list(&dir)
@@ -664,11 +772,19 @@ impl Workspace {
         if let Some(f) = self.folder_of(p) {
             return Ok(f);
         }
-        let meta = self.pages.get(p).ok_or_else(|| Error::NotFound(p.into()))?.clone();
+        let meta = self
+            .pages
+            .get(p)
+            .ok_or_else(|| Error::NotFound(p.into()))?
+            .clone();
         let dir = parent_dir(&meta.path).to_string();
         let st = stem(&meta.path).to_string();
         // the folder name must be free, and equal to the file stem
-        let folder_name = if self.store.is_dir(&join(&dir, &st)) { self.unique_stem(&dir, &meta.title, None) } else { st.clone() };
+        let folder_name = if self.store.is_dir(&join(&dir, &st)) {
+            self.unique_stem(&dir, &meta.title, None)
+        } else {
+            st.clone()
+        };
         let folder = join(&dir, &folder_name);
         let atts = self.own_attachments(p);
         let new_path = join(&folder, &format!("{folder_name}.md"));
@@ -676,7 +792,14 @@ impl Workspace {
         self.store.rename(&meta.path, &new_path)?;
         self.repath(&meta.path, &new_path)?;
         self.move_attachments(&atts, &folder)?;
-        let _ = changelog::append(self.store.as_ref(), &self.device, p, "move", &meta.hash, &meta.hash);
+        let _ = changelog::append(
+            self.store.as_ref(),
+            &self.device,
+            p,
+            "move",
+            &meta.hash,
+            &meta.hash,
+        );
         Ok(folder)
     }
 
@@ -694,7 +817,12 @@ impl Workspace {
                 continue;
             }
             if e.is_dir && basename(&e.path) == ATT_DIR {
-                let all_own = self.store.list(&e.path).unwrap_or_default().iter().all(|a| own_atts.contains(&a.path));
+                let all_own = self
+                    .store
+                    .list(&e.path)
+                    .unwrap_or_default()
+                    .iter()
+                    .all(|a| own_atts.contains(&a.path));
                 if all_own {
                     continue;
                 }
@@ -727,7 +855,11 @@ impl Workspace {
             Some(p) => self.ensure_folder(p)?,
             None => String::new(),
         };
-        let meta = self.pages.get(id).ok_or_else(|| Error::NotFound(id.into()))?.clone();
+        let meta = self
+            .pages
+            .get(id)
+            .ok_or_else(|| Error::NotFound(id.into()))?
+            .clone();
         if let Some(folder) = self.folder_of(id) {
             let name = self.unique_stem(&target_dir, &meta.title, None);
             let dest = join(&target_dir, &name);
@@ -765,8 +897,19 @@ impl Workspace {
 
     /// Creates a page. With `parent`, the file goes into the parent's folder
     /// and, if `embed`, an embed is inserted before `before` (or at the end).
-    pub fn create(&mut self, title: &str, parent: Option<&str>, before: Option<&str>, embed: bool, body: &str) -> Result<String> {
-        let title = if title.trim().is_empty() { "Uusi sivu".to_string() } else { title.trim().to_string() };
+    pub fn create(
+        &mut self,
+        title: &str,
+        parent: Option<&str>,
+        before: Option<&str>,
+        embed: bool,
+        body: &str,
+    ) -> Result<String> {
+        let title = if title.trim().is_empty() {
+            "Uusi sivu".to_string()
+        } else {
+            title.trim().to_string()
+        };
         if let Some(p) = parent {
             if !self.pages.contains_key(p) {
                 return Err(Error::NotFound(p.into()));
@@ -785,7 +928,14 @@ impl Workspace {
         let text = Self::new_page_text(&id, &title, body);
         self.store.write(&path, text.as_bytes())?;
         let m = self.refresh_from_disk(&id, &path)?;
-        let _ = changelog::append(self.store.as_ref(), &self.device, &id, "create", &m.hash, "");
+        let _ = changelog::append(
+            self.store.as_ref(),
+            &self.device,
+            &id,
+            "create",
+            &m.hash,
+            "",
+        );
         match parent {
             Some(p) if embed => {
                 let (idc, t) = (id.clone(), title.clone());
@@ -795,7 +945,9 @@ impl Workspace {
             None => {
                 let mut order = self.top_level();
                 order.retain(|x| x != &id);
-                let at = before.and_then(|b| order.iter().position(|x| x == b)).unwrap_or(order.len());
+                let at = before
+                    .and_then(|b| order.iter().position(|x| x == b))
+                    .unwrap_or(order.len());
                 order.insert(at, id.clone());
                 self.root_order = order;
                 self.save_root_order()?;
@@ -808,7 +960,11 @@ impl Workspace {
     /// Saves new body text. `base_hash` is the hash the editor started from;
     /// if the file changed on disk meanwhile, nothing is written.
     pub fn save(&mut self, id: &str, body: &str, base_hash: &str) -> Result<SaveResult> {
-        let meta = self.pages.get(id).ok_or_else(|| Error::NotFound(id.into()))?.clone();
+        let meta = self
+            .pages
+            .get(id)
+            .ok_or_else(|| Error::NotFound(id.into()))?
+            .clone();
         if meta.broken.is_some() {
             return Err(Error::Broken("page has broken frontmatter".into()));
         }
@@ -816,10 +972,17 @@ impl Workspace {
         let disk_hash = sha256_hex(disk.as_bytes());
         let mut doc = frontmatter::parse(&disk).map_err(|e| Error::Broken(e.0))?;
         if !base_hash.is_empty() && disk_hash != base_hash {
-            return Ok(SaveResult { hash: disk_hash, conflict: Some(doc.body), ..Default::default() });
+            return Ok(SaveResult {
+                hash: disk_hash,
+                conflict: Some(doc.body),
+                ..Default::default()
+            });
         }
         if doc.body == body {
-            return Ok(SaveResult { hash: disk_hash, ..Default::default() });
+            return Ok(SaveResult {
+                hash: disk_hash,
+                ..Default::default()
+            });
         }
         let old_children: Vec<String> = self.child_ids(id);
         doc.body = body.to_string();
@@ -836,7 +999,8 @@ impl Workspace {
         let mut detached = vec![];
         for c in old_children.iter().filter(|c| !new_children.contains(*c)) {
             if self.primary_parent(c).as_deref() == Some(id) {
-                let others: Vec<String> = self.parents_of(c).into_iter().filter(|p| p != id).collect();
+                let others: Vec<String> =
+                    self.parents_of(c).into_iter().filter(|p| p != id).collect();
                 self.relocate(c, others.first().map(|s| s.as_str()))?;
                 detached.push(c.clone());
             }
@@ -851,12 +1015,20 @@ impl Workspace {
         if !detached.is_empty() {
             self.save_root_order()?;
         }
-        Ok(SaveResult { hash: self.pages.get(id).map(|p| p.hash.clone()).unwrap_or(m.hash), detached, conflict: None })
+        Ok(SaveResult {
+            hash: self.pages.get(id).map(|p| p.hash.clone()).unwrap_or(m.hash),
+            detached,
+            conflict: None,
+        })
     }
 
     /// Writes text even though the file changed on disk (conflict resolved by user).
     pub fn force_save(&mut self, id: &str, body: &str) -> Result<SaveResult> {
-        let h = self.pages.get(id).map(|p| p.hash.clone()).unwrap_or_default();
+        let h = self
+            .pages
+            .get(id)
+            .map(|p| p.hash.clone())
+            .unwrap_or_default();
         let disk = self.read_text(id)?;
         self.maybe_snapshot(id, disk.as_bytes(), true);
         let _ = h;
@@ -879,7 +1051,11 @@ impl Workspace {
         if title.is_empty() {
             return Err(Error::Invalid("empty title".into()));
         }
-        let meta = self.pages.get(id).ok_or_else(|| Error::NotFound(id.into()))?.clone();
+        let meta = self
+            .pages
+            .get(id)
+            .ok_or_else(|| Error::NotFound(id.into()))?
+            .clone();
         if meta.broken.is_some() {
             return Err(Error::Broken("page has broken frontmatter".into()));
         }
@@ -888,7 +1064,8 @@ impl Workspace {
         }
         let t = title.clone();
         self.edit_doc(id, "rename", |d| {
-            d.fm.get_or_insert_with(Frontmatter::default).set("title", &t);
+            d.fm.get_or_insert_with(Frontmatter::default)
+                .set("title", &t);
         })?;
         // rename file / folder
         let meta = self.pages[id].clone();
@@ -935,7 +1112,10 @@ impl Workspace {
             let t = title.clone();
             let target = id.to_string();
             self.edit_body(&r, |b| {
-                markup::rewrite_refs(b, |tg, label, _| (tg == target && label != Some(t.as_str())).then(|| (tg.to_string(), Some(t.clone()))))
+                markup::rewrite_refs(b, |tg, label, _| {
+                    (tg == target && label != Some(t.as_str()))
+                        .then(|| (tg.to_string(), Some(t.clone())))
+                })
             })?;
         }
         Ok(())
@@ -953,7 +1133,9 @@ impl Workspace {
             let t = self.title(child);
             let c = child.to_string();
             let b = before.map(String::from);
-            self.edit_body(parent, |body| markup::insert_embed(body, &c, &t, b.as_deref()))?;
+            self.edit_body(parent, |body| {
+                markup::insert_embed(body, &c, &t, b.as_deref())
+            })?;
         }
         if self.primary_parent(child).is_none() {
             self.relocate(child, Some(parent))?;
@@ -968,7 +1150,11 @@ impl Workspace {
         let c = child.to_string();
         self.edit_body(parent, |b| markup::remove_embed(b, &c))?;
         if self.primary_parent(child).as_deref() == Some(parent) {
-            let others: Vec<String> = self.parents_of(child).into_iter().filter(|p| p != parent).collect();
+            let others: Vec<String> = self
+                .parents_of(child)
+                .into_iter()
+                .filter(|p| p != parent)
+                .collect();
             self.relocate(child, others.first().map(|s| s.as_str()))?;
             self.save_root_order()?;
         }
@@ -977,7 +1163,13 @@ impl Workspace {
 
     /// Moves a page in the hierarchy (tree drag): from `from` (None = top
     /// level) to `to` before `before`.
-    pub fn move_page(&mut self, id: &str, from: Option<&str>, to: Option<&str>, before: Option<&str>) -> Result<()> {
+    pub fn move_page(
+        &mut self,
+        id: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+        before: Option<&str>,
+    ) -> Result<()> {
         if let Some(t) = to {
             if self.would_cycle(t, id) {
                 return Err(Error::Invalid("would create a loop".into()));
@@ -999,7 +1191,9 @@ impl Workspace {
             let title = self.title(id);
             let c = id.to_string();
             let b = before.map(String::from);
-            self.edit_body(t, |body| markup::insert_embed(&markup::remove_embed(body, &c), &c, &title, b.as_deref()))?;
+            self.edit_body(t, |body| {
+                markup::insert_embed(&markup::remove_embed(body, &c), &c, &title, b.as_deref())
+            })?;
         }
         if was_primary || to.is_none() {
             if from != to {
@@ -1009,7 +1203,9 @@ impl Workspace {
         if to.is_none() {
             let mut order = self.top_level();
             order.retain(|x| x != id);
-            let at = before.and_then(|b| order.iter().position(|x| x == b)).unwrap_or(order.len());
+            let at = before
+                .and_then(|b| order.iter().position(|x| x == b))
+                .unwrap_or(order.len());
             order.insert(at, id.to_string());
             self.root_order = order;
         }
@@ -1026,15 +1222,26 @@ impl Workspace {
 
     /// Deletes a page into the trash. Returns the trash entry name.
     pub fn delete(&mut self, id: &str, mode: DeleteMode) -> Result<String> {
-        let meta = self.pages.get(id).ok_or_else(|| Error::NotFound(id.into()))?.clone();
+        let meta = self
+            .pages
+            .get(id)
+            .ok_or_else(|| Error::NotFound(id.into()))?
+            .clone();
         let primary = self.primary_parent(id);
         let parents = self.parents_of(id);
-        let placements: Vec<trash::Placement> =
-            parents.iter().map(|p| trash::Placement { parent: p.clone(), before: self.next_sibling(p, id) }).collect();
+        let placements: Vec<trash::Placement> = parents
+            .iter()
+            .map(|p| trash::Placement {
+                parent: p.clone(),
+                before: self.next_sibling(p, id),
+            })
+            .collect();
         let top_level = primary.is_none();
         let root_before = if top_level {
             let top = self.top_level();
-            top.iter().position(|x| x == id).and_then(|i| top.get(i + 1).cloned())
+            top.iter()
+                .position(|x| x == id)
+                .and_then(|i| top.get(i + 1).cloned())
         } else {
             None
         };
@@ -1049,7 +1256,10 @@ impl Workspace {
                             let t = self.title(&k);
                             let (kk, me) = (k.clone(), id.to_string());
                             self.edit_body(pp, |b| {
-                                if markup::find_refs(b).iter().any(|r| r.embed && r.target == kk) {
+                                if markup::find_refs(b)
+                                    .iter()
+                                    .any(|r| r.embed && r.target == kk)
+                                {
                                     b.to_string()
                                 } else {
                                     markup::insert_embed(b, &kk, &t, Some(&me))
@@ -1086,11 +1296,13 @@ impl Workspace {
         let edir = trash::entry_dir(&entry);
         let mut items = vec![];
         if let Some(folder) = self.folder_of(id) {
-            self.store.rename(&folder, &join(&join(&edir, "files"), &folder))?;
+            self.store
+                .rename(&folder, &join(&join(&edir, "files"), &folder))?;
             items.push(folder);
         } else {
             let atts = self.own_attachments(id);
-            self.store.rename(&meta.path, &join(&join(&edir, "files"), &meta.path))?;
+            self.store
+                .rename(&meta.path, &join(&join(&edir, "files"), &meta.path))?;
             items.push(meta.path.clone());
             for a in atts {
                 self.store.rename(&a, &join(&join(&edir, "files"), &a))?;
@@ -1106,7 +1318,10 @@ impl Workspace {
             items,
             placements: if top_level {
                 let mut v = placements.clone();
-                v.push(trash::Placement { parent: String::new(), before: root_before });
+                v.push(trash::Placement {
+                    parent: String::new(),
+                    before: root_before,
+                });
                 v
             } else {
                 placements.clone()
@@ -1117,7 +1332,11 @@ impl Workspace {
         };
         trash::write_meta(self.store.as_ref(), &tm)?;
         for p in &pages {
-            let h = self.pages.get(p).map(|m| m.hash.clone()).unwrap_or_default();
+            let h = self
+                .pages
+                .get(p)
+                .map(|m| m.hash.clone())
+                .unwrap_or_default();
             let _ = changelog::append(self.store.as_ref(), &self.device, p, "delete", "", &h);
             self.remove_meta(p);
         }
@@ -1139,21 +1358,31 @@ impl Workspace {
     }
 
     pub fn restore(&mut self, entry: &str) -> Result<String> {
-        let tm = trash::get(self.store.as_ref(), entry).ok_or_else(|| Error::NotFound(entry.into()))?;
+        let tm =
+            trash::get(self.store.as_ref(), entry).ok_or_else(|| Error::NotFound(entry.into()))?;
         let edir = trash::entry_dir(entry);
         // where does it go: the primary parent's folder, or the top level
-        let primary = if tm.top_level { None } else { tm.placements.first().map(|p| p.parent.clone()) };
+        let primary = if tm.top_level {
+            None
+        } else {
+            tm.placements.first().map(|p| p.parent.clone())
+        };
         let primary = primary.filter(|p| self.pages.contains_key(p));
         let target_dir = match &primary {
             Some(p) => self.ensure_folder(p)?,
             None => String::new(),
         };
-        let main = tm.items.first().cloned().ok_or_else(|| Error::Invalid("empty trash entry".into()))?;
+        let main = tm
+            .items
+            .first()
+            .cloned()
+            .ok_or_else(|| Error::Invalid("empty trash entry".into()))?;
         let is_folder = !is_md(&main);
         let name = self.unique_stem(&target_dir, &tm.title, None);
         let restored_main = if is_folder {
             let dest = join(&target_dir, &name);
-            self.store.rename(&join(&join(&edir, "files"), &main), &dest)?;
+            self.store
+                .rename(&join(&join(&edir, "files"), &main), &dest)?;
             let inner_old = join(&dest, &format!("{}.md", basename(&main)));
             let inner_new = join(&dest, &format!("{name}.md"));
             if inner_old != inner_new && self.store.exists(&inner_old) {
@@ -1162,7 +1391,8 @@ impl Workspace {
             dest
         } else {
             let dest = join(&target_dir, &format!("{name}.md"));
-            self.store.rename(&join(&join(&edir, "files"), &main), &dest)?;
+            self.store
+                .rename(&join(&join(&edir, "files"), &main), &dest)?;
             for a in tm.items.iter().skip(1) {
                 let d = join(&join(&target_dir, ATT_DIR), basename(a));
                 self.store.rename(&join(&join(&edir, "files"), a), &d)?;
@@ -1172,7 +1402,13 @@ impl Workspace {
         let _ = self.store.remove_dir_all(&edir);
         // load restored files
         let files: Vec<String> = if is_folder {
-            self.store.walk(&restored_main, &[APP_DIR, ATT_DIR]).unwrap_or_default().into_iter().filter(|e| !e.is_dir && is_md(&e.path)).map(|e| e.path).collect()
+            self.store
+                .walk(&restored_main, &[APP_DIR, ATT_DIR])
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|e| !e.is_dir && is_md(&e.path))
+                .map(|e| e.path)
+                .collect()
         } else {
             vec![restored_main.clone()]
         };
@@ -1186,7 +1422,14 @@ impl Workspace {
             };
             m.id = fid.clone();
             self.index.upsert(&m, &text, &body)?;
-            let _ = changelog::append(self.store.as_ref(), &self.device, &fid, "restore", &m.hash, "");
+            let _ = changelog::append(
+                self.store.as_ref(),
+                &self.device,
+                &fid,
+                "restore",
+                &m.hash,
+                "",
+            );
             self.insert_meta(m);
         }
         // re-embed
@@ -1197,14 +1440,22 @@ impl Workspace {
             if self.pages.contains_key(&pl.parent) && !self.child_ids(&pl.parent).contains(&tm.id) {
                 let t = self.title(&tm.id);
                 let (i, b) = (tm.id.clone(), pl.before.clone());
-                self.edit_body(&pl.parent, |body| markup::insert_embed(body, &i, &t, b.as_deref()))?;
+                self.edit_body(&pl.parent, |body| {
+                    markup::insert_embed(body, &i, &t, b.as_deref())
+                })?;
             }
         }
         if primary.is_none() {
-            let before = tm.placements.iter().find(|p| p.parent.is_empty()).and_then(|p| p.before.clone());
+            let before = tm
+                .placements
+                .iter()
+                .find(|p| p.parent.is_empty())
+                .and_then(|p| p.before.clone());
             let mut order = self.top_level();
             order.retain(|x| x != &tm.id);
-            let at = before.and_then(|b| order.iter().position(|x| *x == b)).unwrap_or(order.len());
+            let at = before
+                .and_then(|b| order.iter().position(|x| *x == b))
+                .unwrap_or(order.len());
             order.insert(at, tm.id.clone());
             self.root_order = order;
         }
@@ -1217,7 +1468,11 @@ impl Workspace {
     // ------------------------------------------------------------------
 
     fn safe_rel(rel: &str) -> Result<()> {
-        if rel.split('/').any(|p| p == ".." || p.is_empty()) || rel.starts_with('/') || rel.contains('\\') || rel.contains(':') {
+        if rel.split('/').any(|p| p == ".." || p.is_empty())
+            || rel.starts_with('/')
+            || rel.contains('\\')
+            || rel.contains(':')
+        {
             return Err(Error::Invalid("bad attachment path".into()));
         }
         Ok(())
@@ -1284,13 +1539,33 @@ impl Workspace {
     // ------------------------------------------------------------------
 
     pub fn reconcile(&mut self) -> Result<ReconcileReport> {
+        // one transaction for the whole scan: indexing 20 000 pages stays fast
+        let own = self.index.begin_if_needed()?;
+        let r = self.reconcile_inner();
+        if own {
+            if r.is_ok() {
+                self.index.commit()?;
+            } else {
+                let _ = self.index.rollback();
+            }
+        }
+        r
+    }
+
+    fn reconcile_inner(&mut self) -> Result<ReconcileReport> {
         let mut rep = ReconcileReport::default();
         let entries = self.store.walk("", SKIP_DIRS)?;
         let files: Vec<_> = entries
             .into_iter()
-            .filter(|e| !e.is_dir && is_md(&e.path) && !e.path.split('/').any(|p| p.starts_with('.')))
+            .filter(|e| {
+                !e.is_dir && is_md(&e.path) && !e.path.split('/').any(|p| p.starts_with('.'))
+            })
             .collect();
-        let known_before: HashMap<String, String> = self.pages.iter().map(|(k, v)| (k.clone(), v.path.clone())).collect();
+        let known_before: HashMap<String, String> = self
+            .pages
+            .iter()
+            .map(|(k, v)| (k.clone(), v.path.clone()))
+            .collect();
         let known_paths: HashSet<String> = known_before.values().map(|p| lc(p)).collect();
 
         struct Scan {
@@ -1320,13 +1595,23 @@ impl Workspace {
                     self.insert_meta(m2);
                     continue;
                 }
-                scans.push(Scan { path: e.path.clone(), text: String::from_utf8_lossy(&bytes).into_owned(), mtime: e.mtime, size: e.size });
+                scans.push(Scan {
+                    path: e.path.clone(),
+                    text: String::from_utf8_lossy(&bytes).into_owned(),
+                    mtime: e.mtime,
+                    size: e.size,
+                });
             } else {
                 let bytes = match self.store.read(&e.path) {
                     Ok(b) => b,
                     Err(_) => continue,
                 };
-                scans.push(Scan { path: e.path.clone(), text: String::from_utf8_lossy(&bytes).into_owned(), mtime: e.mtime, size: e.size });
+                scans.push(Scan {
+                    path: e.path.clone(),
+                    text: String::from_utf8_lossy(&bytes).into_owned(),
+                    mtime: e.mtime,
+                    size: e.size,
+                });
             }
         }
 
@@ -1428,7 +1713,9 @@ impl Workspace {
         for (s, kind, mut m, body) in classified {
             match kind {
                 Kind::Broken(known) => {
-                    m.id = known.clone().unwrap_or_else(|| format!("x{}", &m.hash[..9]));
+                    m.id = known
+                        .clone()
+                        .unwrap_or_else(|| format!("x{}", &m.hash[..9]));
                     self.index.upsert(&m, &s.text, "")?;
                     let new = known.is_none();
                     let id = m.id.clone();
@@ -1444,11 +1731,22 @@ impl Workspace {
                     if let Some(raw) = self.index.raw(&id) {
                         self.maybe_snapshot(&id, raw.as_bytes(), true);
                     }
-                    let prev = self.pages.get(&id).map(|p| p.hash.clone()).unwrap_or_default();
+                    let prev = self
+                        .pages
+                        .get(&id)
+                        .map(|p| p.hash.clone())
+                        .unwrap_or_default();
                     let old_kids = self.child_ids(&id);
                     m.id = id.clone();
                     self.index.upsert(&m, &s.text, &body)?;
-                    let _ = changelog::append(self.store.as_ref(), &self.device, &id, "update", &m.hash, &prev);
+                    let _ = changelog::append(
+                        self.store.as_ref(),
+                        &self.device,
+                        &id,
+                        "update",
+                        &m.hash,
+                        &prev,
+                    );
                     self.insert_meta(m);
                     if old_kids != self.child_ids(&id) {
                         rep.structure = true;
@@ -1467,7 +1765,11 @@ impl Workspace {
                         renamed.push(id.clone());
                         if was_folder_page && !is_folder_page_path(&s.path) {
                             // file renamed inside its folder: rename the folder too
-                            fixups.push((id.clone(), parent_dir(&s.path).to_string(), stem(&s.path).to_string()));
+                            fixups.push((
+                                id.clone(),
+                                parent_dir(&s.path).to_string(),
+                                stem(&s.path).to_string(),
+                            ));
                         }
                     } else if was_folder_page
                         && !is_folder_page_path(&s.path)
@@ -1475,11 +1777,22 @@ impl Workspace {
                         && basename(parent_dir(&old_path)) != basename(parent_dir(&s.path))
                     {
                         // the folder was renamed in the file manager: follow the folder name
-                        fixups.push((id.clone(), parent_dir(&s.path).to_string(), basename(parent_dir(&s.path)).to_string()));
+                        fixups.push((
+                            id.clone(),
+                            parent_dir(&s.path).to_string(),
+                            basename(parent_dir(&s.path)).to_string(),
+                        ));
                         renamed.push(id.clone());
                     }
                     moved_parent_change.push((id.clone(), old_parent));
-                    let _ = changelog::append(self.store.as_ref(), &self.device, &id, "move", &self.pages[&id].hash.clone(), &old_meta.map(|o| o.hash).unwrap_or_default());
+                    let _ = changelog::append(
+                        self.store.as_ref(),
+                        &self.device,
+                        &id,
+                        "move",
+                        &self.pages[&id].hash.clone(),
+                        &old_meta.map(|o| o.hash).unwrap_or_default(),
+                    );
                     rep.moved.push(id);
                     rep.structure = true;
                 }
@@ -1488,7 +1801,9 @@ impl Workspace {
                     let map = copy_groups.get(&g).cloned().unwrap_or_default();
                     let nid = map.get(&orig).cloned().unwrap_or_else(ids::new_id);
                     let mut doc = frontmatter::parse(&s.text).map_err(|e| Error::Broken(e.0))?;
-                    doc.body = markup::rewrite_refs(&doc.body, |t, l, _| map.get(t).map(|n| (n.clone(), l.map(String::from))));
+                    doc.body = markup::rewrite_refs(&doc.body, |t, l, _| {
+                        map.get(t).map(|n| (n.clone(), l.map(String::from)))
+                    });
                     let fm = doc.fm.get_or_insert_with(Frontmatter::default);
                     fm.set("id", &nid);
                     // attachments named after the original id are copied with the new id
@@ -1496,7 +1811,14 @@ impl Workspace {
                     self.store.write(&s.path, text.as_bytes())?;
                     m.id = nid.clone();
                     let mm = self.refresh_from_disk(&nid, &s.path)?;
-                    let _ = changelog::append(self.store.as_ref(), &self.device, &nid, "create", &mm.hash, "");
+                    let _ = changelog::append(
+                        self.store.as_ref(),
+                        &self.device,
+                        &nid,
+                        "create",
+                        &mm.hash,
+                        "",
+                    );
                     needs_embed.push(nid.clone());
                     rep.created.push(nid);
                     rep.structure = true;
@@ -1521,7 +1843,14 @@ impl Workspace {
                     fm.lines = lines;
                     self.store.write(&s.path, doc.to_text().as_bytes())?;
                     let mm = self.refresh_from_disk(&nid, &s.path)?;
-                    let _ = changelog::append(self.store.as_ref(), &self.device, &nid, "create", &mm.hash, "");
+                    let _ = changelog::append(
+                        self.store.as_ref(),
+                        &self.device,
+                        &nid,
+                        "create",
+                        &mm.hash,
+                        "",
+                    );
                     needs_embed.push(nid.clone());
                     rep.created.push(nid);
                     rep.structure = true;
@@ -1530,7 +1859,14 @@ impl Workspace {
                     m.id = id.clone();
                     self.index.upsert(&m, &s.text, &body)?;
                     self.insert_meta(m.clone());
-                    let _ = changelog::append(self.store.as_ref(), &self.device, &id, "create", &m.hash, "");
+                    let _ = changelog::append(
+                        self.store.as_ref(),
+                        &self.device,
+                        &id,
+                        "create",
+                        &m.hash,
+                        "",
+                    );
                     needs_embed.push(id.clone());
                     rep.created.push(id);
                     rep.structure = true;
@@ -1573,7 +1909,8 @@ impl Workspace {
                 if names::sanitize(&m.title) != new_title {
                     let t = new_title.clone();
                     self.edit_doc(id, "rename", |d| {
-                        d.fm.get_or_insert_with(Frontmatter::default).set("title", &t);
+                        d.fm.get_or_insert_with(Frontmatter::default)
+                            .set("title", &t);
                     })?;
                     self.update_labels(id)?;
                 }
@@ -1612,7 +1949,11 @@ impl Workspace {
         // pages whose files disappeared
         let missing: Vec<String> = known_before
             .iter()
-            .filter(|(id, p)| !seen.contains(&lc(p)) && !claimed.contains(*id) && self.pages.get(*id).map(|m| m.path == **p).unwrap_or(false))
+            .filter(|(id, p)| {
+                !seen.contains(&lc(p))
+                    && !claimed.contains(*id)
+                    && self.pages.get(*id).map(|m| m.path == **p).unwrap_or(false)
+            })
             .map(|(id, _)| id.clone())
             .collect();
         if !missing.is_empty() {
@@ -1651,7 +1992,14 @@ impl Workspace {
         let mut group = vec![id.to_string()];
         if let Some(f) = self.folder_of(id) {
             let pre = lc(&format!("{f}/"));
-            group.extend(self.pages.values().filter(|p| p.id != id && missing.contains(&p.id) && lc(&p.path).starts_with(&pre)).map(|p| p.id.clone()));
+            group.extend(
+                self.pages
+                    .values()
+                    .filter(|p| {
+                        p.id != id && missing.contains(&p.id) && lc(&p.path).starts_with(&pre)
+                    })
+                    .map(|p| p.id.clone()),
+            );
         }
         let entry = trash::new_entry_name(id);
         let edir = trash::entry_dir(&entry);
@@ -1659,10 +2007,14 @@ impl Workspace {
         for p in &group {
             let pm = self.pages[p].clone();
             let raw = self.index.raw(p).or_else(|| {
-                history::list(self.store.as_ref(), p).first().and_then(|v| history::read(self.store.as_ref(), p, &v.version).ok()).map(|b| String::from_utf8_lossy(&b).into_owned())
+                history::list(self.store.as_ref(), p)
+                    .first()
+                    .and_then(|v| history::read(self.store.as_ref(), p, &v.version).ok())
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
             });
             if let Some(raw) = raw {
-                self.store.write(&join(&join(&edir, "files"), &pm.path), raw.as_bytes())?;
+                self.store
+                    .write(&join(&join(&edir, "files"), &pm.path), raw.as_bytes())?;
             }
         }
         let tm = trash::TrashMeta {
@@ -1671,14 +2023,24 @@ impl Workspace {
             title: meta.title.clone(),
             pages: group.clone(),
             items: vec![main_item],
-            placements: parents.iter().map(|p| trash::Placement { parent: p.clone(), before: self.next_sibling(p, id) }).collect(),
+            placements: parents
+                .iter()
+                .map(|p| trash::Placement {
+                    parent: p.clone(),
+                    before: self.next_sibling(p, id),
+                })
+                .collect(),
             top_level: primary.is_none(),
             deleted_at: now_iso(),
             deleted_ms: chrono::Local::now().timestamp_millis(),
         };
         trash::write_meta(self.store.as_ref(), &tm)?;
         for p in &group {
-            let h = self.pages.get(p).map(|m| m.hash.clone()).unwrap_or_default();
+            let h = self
+                .pages
+                .get(p)
+                .map(|m| m.hash.clone())
+                .unwrap_or_default();
             let _ = changelog::append(self.store.as_ref(), &self.device, p, "delete", "", &h);
             self.remove_meta(p);
         }

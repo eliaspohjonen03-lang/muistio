@@ -41,7 +41,11 @@ const PAGES: &[(&str, &str, &str)] = &[
 pub fn create_example(ws: &mut Workspace) -> Result<()> {
     let mut ids: HashMap<&str, String> = HashMap::new();
     for (t, p, _) in PAGES {
-        let parent = if p.is_empty() { None } else { ids.get(p).cloned() };
+        let parent = if p.is_empty() {
+            None
+        } else {
+            ids.get(p).cloned()
+        };
         let id = ws.create(t, parent.as_deref(), None, false, "")?;
         ids.insert(t, id);
     }
@@ -71,12 +75,73 @@ pub fn create_example(ws: &mut Workspace) -> Result<()> {
 }
 
 const WORDS: &[&str] = &[
-    "talo", "remontti", "sähkö", "kaapeli", "budjetti", "aikataulu", "kokous", "projekti", "suunnitelma", "muistio",
-    "kirja", "kurssi", "tehtävä", "idea", "luonnos", "kuva", "ääni", "matka", "juna", "kartta", "puu", "verkko",
-    "haku", "lause", "sana", "ohje", "tiedosto", "kansio", "lista", "taulukko", "linkki", "piirros", "video", "kesä",
-    "talvi", "syksy", "kevät", "metsä", "järvi", "mökki", "sauna", "terassi", "kaupunki", "työ", "koti", "ruoka",
-    "resepti", "liikunta", "juoksu", "uni", "säästö", "raha", "lasku", "kuitti", "auto", "pyörä", "huolto",
-    "meeting", "notes", "draft", "plan", "review", "design", "system", "network", "learning", "language",
+    "talo",
+    "remontti",
+    "sähkö",
+    "kaapeli",
+    "budjetti",
+    "aikataulu",
+    "kokous",
+    "projekti",
+    "suunnitelma",
+    "muistio",
+    "kirja",
+    "kurssi",
+    "tehtävä",
+    "idea",
+    "luonnos",
+    "kuva",
+    "ääni",
+    "matka",
+    "juna",
+    "kartta",
+    "puu",
+    "verkko",
+    "haku",
+    "lause",
+    "sana",
+    "ohje",
+    "tiedosto",
+    "kansio",
+    "lista",
+    "taulukko",
+    "linkki",
+    "piirros",
+    "video",
+    "kesä",
+    "talvi",
+    "syksy",
+    "kevät",
+    "metsä",
+    "järvi",
+    "mökki",
+    "sauna",
+    "terassi",
+    "kaupunki",
+    "työ",
+    "koti",
+    "ruoka",
+    "resepti",
+    "liikunta",
+    "juoksu",
+    "uni",
+    "säästö",
+    "raha",
+    "lasku",
+    "kuitti",
+    "auto",
+    "pyörä",
+    "huolto",
+    "meeting",
+    "notes",
+    "draft",
+    "plan",
+    "review",
+    "design",
+    "system",
+    "network",
+    "learning",
+    "language",
 ];
 
 /// Writes a large invented vault directly as files (for performance tests).
@@ -95,7 +160,9 @@ pub fn generate_large(store: &dyn VaultStore, pages: usize, seed: u64) -> std::i
     let mut used = std::collections::HashSet::new();
     for i in 0..pages {
         let id: String = loop {
-            let s: String = (0..10).map(|_| alphabet[rng.gen_range(0..alphabet.len())] as char).collect();
+            let s: String = (0..10)
+                .map(|_| alphabet[rng.gen_range(0..alphabet.len())] as char)
+                .collect();
             if used.insert(s.clone()) {
                 break s;
             }
@@ -118,7 +185,13 @@ pub fn generate_large(store: &dyn VaultStore, pages: usize, seed: u64) -> std::i
             WORDS[rng.gen_range(0..WORDS.len())],
             i
         );
-        ps.push(P { id, title, parent, children: vec![], depth });
+        ps.push(P {
+            id,
+            title,
+            parent,
+            children: vec![],
+            depth,
+        });
         if let Some(p) = parent {
             ps[p].children.push(i);
         }
@@ -135,13 +208,18 @@ pub fn generate_large(store: &dyn VaultStore, pages: usize, seed: u64) -> std::i
         let n_par = rng.gen_range(1..5);
         for _ in 0..n_par {
             let n = rng.gen_range(8..40);
-            let mut para: Vec<String> = (0..n).map(|_| WORDS[rng.gen_range(0..WORDS.len())].to_string()).collect();
+            let mut para: Vec<String> = (0..n)
+                .map(|_| WORDS[rng.gen_range(0..WORDS.len())].to_string())
+                .collect();
             if rng.gen_bool(0.3) {
                 para.push(format!("#{}", WORDS[rng.gen_range(0..20)]));
             }
             if rng.gen_bool(0.5) {
                 let t = rng.gen_range(0..pages);
-                para.insert(rng.gen_range(0..para.len()), format!("[[{}|{}]]", ps[t].id, ps[t].title));
+                para.insert(
+                    rng.gen_range(0..para.len()),
+                    format!("[[{}|{}]]", ps[t].id, ps[t].title),
+                );
             }
             body.push_str(&para.join(" "));
             body.push_str(".\n\n");
@@ -153,11 +231,22 @@ pub fn generate_large(store: &dyn VaultStore, pages: usize, seed: u64) -> std::i
         fm.set("id", &ps[i].id);
         fm.set("title", &ps[i].title);
         fm.set("created", "2026-01-01T10:00:00+02:00");
-        fm.set("modified", &format!("2026-{:02}-{:02}T10:00:00+02:00", rng.gen_range(1..13), rng.gen_range(1..29)));
+        fm.set(
+            "modified",
+            &format!(
+                "2026-{:02}-{:02}T10:00:00+02:00",
+                rng.gen_range(1..13),
+                rng.gen_range(1..29)
+            ),
+        );
         let text = Doc::new(fm, body).to_text();
         let st = crate::names::sanitize(&ps[i].title);
         let dir = dir_of(&ps, i);
-        let path = if ps[i].children.is_empty() { join(&dir, &format!("{st}.md")) } else { join(&join(&dir, &st), &format!("{st}.md")) };
+        let path = if ps[i].children.is_empty() {
+            join(&dir, &format!("{st}.md"))
+        } else {
+            join(&join(&dir, &st), &format!("{st}.md"))
+        };
         store.write(&path, text.as_bytes())?;
     }
     Ok(pages)

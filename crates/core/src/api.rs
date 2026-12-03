@@ -25,7 +25,9 @@ pub struct Api {
 }
 
 fn arg<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> {
-    a.get(k).and_then(|v| v.as_str()).ok_or_else(|| format!("missing argument: {k}"))
+    a.get(k)
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("missing argument: {k}"))
 }
 
 fn opt<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
@@ -339,10 +341,19 @@ pub fn graph(ws: &mut Workspace) -> Value {
     let mut pages = serde_json::Map::new();
     for id in &ids {
         let m = &ws.pages[id];
-        let mut media: Vec<&str> = m.attachments.iter().filter_map(|a| markup::attachment_kind(a)).collect();
+        let mut media: Vec<&str> = m
+            .attachments
+            .iter()
+            .filter_map(|a| markup::attachment_kind(a))
+            .collect();
         media.sort();
         media.dedup();
-        let missing: Vec<String> = m.links.iter().filter(|l| ws.resolve(l).is_none()).cloned().collect();
+        let missing: Vec<String> = m
+            .links
+            .iter()
+            .filter(|l| ws.resolve(l).is_none())
+            .cloned()
+            .collect();
         pages.insert(
             id.clone(),
             json!({

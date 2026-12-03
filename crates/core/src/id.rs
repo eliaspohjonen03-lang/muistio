@@ -19,8 +19,7 @@ pub fn new_id() -> String {
 pub fn is_valid_id(s: &str) -> bool {
     let n = s.len();
     (4..=32).contains(&n)
-        && s
-            .bytes()
+        && s.bytes()
             .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase() || b == b'-' || b == b'_')
 }
 

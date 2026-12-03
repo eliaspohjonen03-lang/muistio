@@ -17,7 +17,14 @@ pub struct Change {
     pub device: String,
 }
 
-pub fn append(store: &dyn VaultStore, device: &str, id: &str, op: &str, hash: &str, prev: &str) -> std::io::Result<()> {
+pub fn append(
+    store: &dyn VaultStore,
+    device: &str,
+    id: &str,
+    op: &str,
+    hash: &str,
+    prev: &str,
+) -> std::io::Result<()> {
     let c = Change {
         id: id.into(),
         op: op.into(),

@@ -14,7 +14,11 @@ fn setup() -> T {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(FsVaultStore::new(dir.path().join("vault")).unwrap());
     let ws = Workspace::open(store.clone(), Index::in_memory().unwrap(), "dev0000001").unwrap();
-    T { _dir: dir, store, ws }
+    T {
+        _dir: dir,
+        store,
+        ws,
+    }
 }
 
 fn reopen(t: &mut T) {
@@ -33,9 +37,13 @@ fn path(t: &T, id: &str) -> String {
 #[test]
 fn create_makes_folder_and_unfolds() {
     let mut t = setup();
-    let p = t.ws.create("Projektit", None, None, true, "Teksti\n").unwrap();
+    let p =
+        t.ws.create("Projektit", None, None, true, "Teksti\n")
+            .unwrap();
     assert_eq!(path(&t, &p), "Projektit.md");
-    let c = t.ws.create("Mökkiremontti", Some(&p), None, true, "").unwrap();
+    let c =
+        t.ws.create("Mökkiremontti", Some(&p), None, true, "")
+            .unwrap();
     assert_eq!(path(&t, &p), "Projektit/Projektit.md");
     assert_eq!(path(&t, &c), "Projektit/Mökkiremontti.md");
     assert!(body(&t, &p).contains(&format!("![[{c}|Mökkiremontti]]")));
@@ -45,7 +53,9 @@ fn create_makes_folder_and_unfolds() {
     // removing the embed from the text detaches the last subpage → folder unfolds
     let b = body(&t, &c);
     let h = t.ws.pages[&c].hash.clone();
-    let r = t.ws.save(&c, &b.replace(&format!("![[{d}|Sähkö]]"), ""), &h).unwrap();
+    let r =
+        t.ws.save(&c, &b.replace(&format!("![[{d}|Sähkö]]"), ""), &h)
+            .unwrap();
     assert_eq!(r.detached, vec![d.clone()]);
     assert_eq!(path(&t, &c), "Projektit/Mökkiremontti.md");
     assert_eq!(path(&t, &d), "Sähkö.md");
@@ -60,7 +70,8 @@ fn rename_updates_files_and_labels() {
     let b = t.ws.create("Bee", Some(&a), None, true, "").unwrap();
     let c = t.ws.create("C", None, None, true, "").unwrap();
     let h = t.ws.pages[&c].hash.clone();
-    t.ws.save(&c, &format!("Katso [[{b}|Bee]] ja [[{a}|A]].\n"), &h).unwrap();
+    t.ws.save(&c, &format!("Katso [[{b}|Bee]] ja [[{a}|A]].\n"), &h)
+        .unwrap();
     t.ws.rename(&a, "Aa: uusi").unwrap();
     assert_eq!(path(&t, &a), "Aa_ uusi/Aa_ uusi.md");
     assert_eq!(path(&t, &b), "Aa_ uusi/Bee.md");
@@ -105,7 +116,9 @@ fn external_move_copy_new_delete() {
     let mut t = setup();
     let p = t.ws.create("Projektit", None, None, true, "").unwrap();
     let k = t.ws.create("Koti", None, None, true, "").unwrap();
-    let x = t.ws.create("Sivu", Some(&p), None, true, "Teksti\n").unwrap();
+    let x =
+        t.ws.create("Sivu", Some(&p), None, true, "Teksti\n")
+            .unwrap();
     let _y = t.ws.create("Toinen", Some(&k), None, true, "").unwrap();
     // move Sivu from Projektit/ to Koti/
     t.store.rename("Projektit/Sivu.md", "Koti/Sivu.md").unwrap();
@@ -123,10 +136,16 @@ fn external_move_copy_new_delete() {
     assert_eq!(t.ws.pages[&x].path, "Koti/Sivu.md");
     assert!(body(&t, &p).contains(&copy));
     // new file without id
-    t.store.write("Projektit/Uusi.md", b"Pelkkaa tekstia\n").unwrap();
+    t.store
+        .write("Projektit/Uusi.md", b"Pelkkaa tekstia\n")
+        .unwrap();
     let rep = t.ws.reconcile().unwrap();
     let n = rep.created[0].clone();
-    assert!(String::from_utf8(t.store.read("Projektit/Uusi.md").unwrap()).unwrap().starts_with(&format!("---\nid: {n}\n")));
+    assert!(
+        String::from_utf8(t.store.read("Projektit/Uusi.md").unwrap())
+            .unwrap()
+            .starts_with(&format!("---\nid: {n}\n"))
+    );
     assert!(body(&t, &p).contains(&n));
     // new file at root
     t.store.write("Juuri.md", b"x\n").unwrap();
@@ -152,7 +171,8 @@ fn folder_copy_remaps_internal_refs() {
     let b = t.ws.create("Beta", Some(&a), None, true, "").unwrap();
     let c = t.ws.create("Gamma", Some(&a), None, true, "").unwrap();
     let h = t.ws.pages[&b].hash.clone();
-    t.ws.save(&b, &format!("Viittaa [[{c}|Gamma]]\n"), &h).unwrap();
+    t.ws.save(&b, &format!("Viittaa [[{c}|Gamma]]\n"), &h)
+        .unwrap();
     // copy whole folder
     for f in ["Alpha.md", "Beta.md", "Gamma.md"] {
         let d = t.store.read(&format!("Alpha/{f}")).unwrap();
@@ -186,7 +206,9 @@ fn external_rename_and_modify_and_broken() {
     assert!(body(&t, &r).contains(&format!("[[{a}|Uusi nimi]]")));
     // modify externally
     let txt = String::from_utf8(t.store.read("Uusi nimi.md").unwrap()).unwrap();
-    t.store.write("Uusi nimi.md", format!("{txt}Lisätty #tagi\n").as_bytes()).unwrap();
+    t.store
+        .write("Uusi nimi.md", format!("{txt}Lisätty #tagi\n").as_bytes())
+        .unwrap();
     let rep = t.ws.reconcile().unwrap();
     assert_eq!(rep.changed, vec![a.clone()]);
     assert_eq!(t.ws.pages[&a].tags, vec!["tagi"]);
@@ -225,7 +247,10 @@ fn delete_detach_and_restore() {
     // detach children: they go to A's parent, in A's place
     t.ws.delete(&a, DeleteMode::DetachChildren).unwrap();
     assert!(!t.ws.pages.contains_key(&a));
-    assert_eq!(t.ws.child_ids(&top), vec![b.clone(), c.clone(), after.clone()]);
+    assert_eq!(
+        t.ws.child_ids(&top),
+        vec![b.clone(), c.clone(), after.clone()]
+    );
     assert_eq!(t.ws.primary_parent(&b).as_deref(), Some(top.as_str()));
     // delete with children
     let x = t.ws.create("X", Some(&top), None, true, "").unwrap();
@@ -239,7 +264,10 @@ fn delete_detach_and_restore() {
     assert_eq!(t.ws.primary_parent(&x).as_deref(), Some(top.as_str()));
     assert_eq!(t.ws.child_ids(&x), vec![y.clone()]);
     // restore A: goes back under Ylä before B
-    let ea = trash::list(t.store.as_ref()).into_iter().find(|m| m.id == a).unwrap();
+    let ea = trash::list(t.store.as_ref())
+        .into_iter()
+        .find(|m| m.id == a)
+        .unwrap();
     t.ws.restore(&ea.entry).unwrap();
     assert_eq!(t.ws.primary_parent(&a).as_deref(), Some(top.as_str()));
     // multi-parent: remove only from one place
@@ -289,7 +317,12 @@ fn attachments_move_with_page() {
     // becoming a folder moves the attachment along
     t.ws.create("Lapsi", Some(&p), None, true, "").unwrap();
     assert!(t.store.exists(&format!("P/_liitteet/{p}-kuva.jpg")));
-    assert_eq!(t.store.read(&t.ws.attachment_path(&p, &rel).unwrap()).unwrap(), b"JPEG");
+    assert_eq!(
+        t.store
+            .read(&t.ws.attachment_path(&p, &rel).unwrap())
+            .unwrap(),
+        b"JPEG"
+    );
     assert_eq!(t.ws.pages[&p].attachments, vec![rel.clone()]);
     assert!(t.ws.attachment_path(&p, "../x").is_err());
 }
@@ -310,7 +343,9 @@ fn history_changelog_and_rebuild() {
     assert!(r.conflict.is_some());
     let log = changelog::read_all(t.store.as_ref(), "dev0000001");
     assert!(log.iter().any(|c| c.op == "create" && c.id == p));
-    assert!(log.iter().any(|c| c.op == "update" && c.id == p && !c.prev_hash.is_empty()));
+    assert!(log
+        .iter()
+        .any(|c| c.op == "update" && c.id == p && !c.prev_hash.is_empty()));
     assert!(log.iter().any(|c| c.op == "restore"));
     // rebuild gives the same graph
     let q = t.ws.create("Q", Some(&p), None, true, "").unwrap();
@@ -324,7 +359,13 @@ fn history_changelog_and_rebuild() {
 fn search_language() {
     let mut t = setup();
     muistikartta_core::sample::create_example(&mut t.ws).unwrap();
-    let ids = |q: &str, ws: &mut Workspace| -> Vec<String> { search::search(ws, q, 100).hits.into_iter().map(|h| h.title).collect() };
+    let ids = |q: &str, ws: &mut Workspace| -> Vec<String> {
+        search::search(ws, q, 100)
+            .hits
+            .into_iter()
+            .map(|h| h.title)
+            .collect()
+    };
     assert!(ids("#sähkö", &mut t.ws).contains(&"Sähkösuunnitelma".to_string()));
     assert!(ids("tag:rah", &mut t.ws).contains(&"Budjetti 2027".to_string()));
     let under = ids("under:Projektit", &mut t.ws);
@@ -332,14 +373,20 @@ fn search_language() {
     assert!(under.contains(&"Budjetti 2027".to_string())); // via secondary parent
     assert!(!under.contains(&"Projektit".to_string()));
     let l = ids("link:Neuroverkot", &mut t.ws);
-    assert!(l.contains(&"Lineaarialgebra".to_string()) && l.contains(&"Sovellusidea: muistikartta".to_string()));
+    assert!(
+        l.contains(&"Lineaarialgebra".to_string())
+            && l.contains(&"Sovellusidea: muistikartta".to_string())
+    );
     let near = search::search(&mut t.ws, "near:\"Budjetti 2027\"~1", 100);
     assert!(near.hits.iter().any(|h| h.title == "Mökkiremontti"));
     // stemming: "ryhmä" finds "ryhmää"
     assert!(ids("ryhmä", &mut t.ws).contains(&"Sähkösuunnitelma".to_string()));
     // prefix
     assert!(ids("ryhmäk", &mut t.ws).contains(&"Sähkösuunnitelma".to_string()));
-    assert_eq!(ids("\"kuusi ryhmää\"", &mut t.ws), vec!["Sähkösuunnitelma".to_string()]);
+    assert_eq!(
+        ids("\"kuusi ryhmää\"", &mut t.ws),
+        vec!["Sähkösuunnitelma".to_string()]
+    );
     assert!(!ids("remontti -mökki", &mut t.ws).contains(&"Mökkiremontti".to_string()));
     assert!(ids("modified:2026", &mut t.ws).len() + ids("modified:20", &mut t.ws).len() > 0);
     // title hits first
@@ -349,6 +396,16 @@ fn search_language() {
     // combined
     let r = ids("under:Mökkiremontti #sähkö", &mut t.ws);
     assert_eq!(r, vec!["Sähkösuunnitelma".to_string()]);
+    // several words: all must match; each word gets its own reason; snippet marks matches
+    let r = search::search(&mut t.ws, "budjetti sähköt", 10);
+    assert_eq!(r.hits[0].title, "Budjetti 2027");
+    assert!(r.hits.iter().all(|h| h.reasons.len() == 2));
+    assert!(!r.hits.iter().any(|h| h.title == "Materiaalit"));
+    assert!(r.hits[0]
+        .snippet
+        .as_deref()
+        .unwrap()
+        .contains("\u{1}sähköt\u{2}"));
     // code blocks don't produce tags
     assert!(ids("#tagi", &mut t.ws).is_empty());
     let q = search::quick(&mut t.ws, "mökre", &[], 5);

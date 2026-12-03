@@ -59,10 +59,15 @@ pub struct SettingsStore {
 impl SettingsStore {
     pub fn new(dir: &Path) -> Self {
         let _ = std::fs::create_dir_all(dir);
-        SettingsStore { path: dir.join("settings.json") }
+        SettingsStore {
+            path: dir.join("settings.json"),
+        }
     }
     pub fn load(&self) -> Settings {
-        let mut s: Settings = std::fs::read(&self.path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let mut s: Settings = std::fs::read(&self.path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
         if s.device.is_empty() {
             s.device = crate::id::new_id();
         }

@@ -25,7 +25,11 @@ fn is_key_line(l: &str) -> Option<(&str, &str)> {
     }
     let i = l.find(':')?;
     let key = &l[..i];
-    if key.is_empty() || !key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.') {
+    if key.is_empty()
+        || !key
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.')
+    {
         return None;
     }
     let rest = &l[i + 1..];
@@ -44,7 +48,11 @@ pub fn parse(text: &str) -> Result<Doc, FrontmatterError> {
     let first_end = t.find('\n').unwrap_or(t.len());
     let first = t[..first_end].trim_end_matches('\r');
     if first != "---" {
-        return Ok(Doc { fm: None, body: text.to_string(), nl });
+        return Ok(Doc {
+            fm: None,
+            body: text.to_string(),
+            nl,
+        });
     }
     let mut lines = Vec::new();
     let mut pos = (first_end + 1).min(t.len());
@@ -56,8 +64,16 @@ pub fn parse(text: &str) -> Result<Doc, FrontmatterError> {
         let line = t[pos..end].trim_end_matches('\r');
         let next = (end + 1).min(t.len());
         if line == "---" || line == "..." {
-            let body = if end >= t.len() { String::new() } else { t[next..].to_string() };
-            return Ok(Doc { fm: Some(Frontmatter { lines }), body, nl });
+            let body = if end >= t.len() {
+                String::new()
+            } else {
+                t[next..].to_string()
+            };
+            return Ok(Doc {
+                fm: Some(Frontmatter { lines }),
+                body,
+                nl,
+            });
         }
         let ok = line.trim().is_empty()
             || line.starts_with('#')
@@ -107,15 +123,26 @@ pub fn unquote(v: &str) -> String {
 
 pub fn quote(v: &str) -> String {
     let needs = v.is_empty()
-        || v.starts_with([' ', '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`'])
+        || v.starts_with([
+            ' ', '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"',
+            '%', '@', '`',
+        ])
         || v.ends_with(' ')
         || v.contains(": ")
         || v.contains(" #")
         || v.contains('\n')
-        || matches!(v.to_ascii_lowercase().as_str(), "true" | "false" | "null" | "yes" | "no" | "~")
+        || matches!(
+            v.to_ascii_lowercase().as_str(),
+            "true" | "false" | "null" | "yes" | "no" | "~"
+        )
         || v.parse::<f64>().is_ok();
     if needs {
-        format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"))
+        format!(
+            "\"{}\"",
+            v.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', "\\n")
+        )
     } else {
         v.to_string()
     }
@@ -132,7 +159,11 @@ impl Frontmatter {
     /// known key line (or at the end).
     pub fn set(&mut self, key: &str, value: &str) {
         let line = format!("{key}: {}", quote(value));
-        if let Some(i) = self.lines.iter().position(|l| matches!(is_key_line(l), Some((k, _)) if k == key)) {
+        if let Some(i) = self
+            .lines
+            .iter()
+            .position(|l| matches!(is_key_line(l), Some((k, _)) if k == key))
+        {
             if self.lines[i] != line {
                 // keep a trailing comment, e.g. `color: "#fff"   # note`
                 self.lines[i] = line;
@@ -142,13 +173,18 @@ impl Frontmatter {
         }
     }
     pub fn remove(&mut self, key: &str) {
-        self.lines.retain(|l| !matches!(is_key_line(l), Some((k, _)) if k == key));
+        self.lines
+            .retain(|l| !matches!(is_key_line(l), Some((k, _)) if k == key));
     }
 }
 
 impl Doc {
     pub fn new(fm: Frontmatter, body: String) -> Self {
-        Doc { fm: Some(fm), body, nl: "\n" }
+        Doc {
+            fm: Some(fm),
+            body,
+            nl: "\n",
+        }
     }
     pub fn to_text(&self) -> String {
         match &self.fm {

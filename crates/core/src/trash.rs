@@ -44,7 +44,10 @@ pub fn entry_dir(entry: &str) -> String {
 }
 
 pub fn write_meta(store: &dyn VaultStore, m: &TrashMeta) -> std::io::Result<()> {
-    store.write(&format!("{}/meta.json", entry_dir(&m.entry)), serde_json::to_string_pretty(m).unwrap().as_bytes())
+    store.write(
+        &format!("{}/meta.json", entry_dir(&m.entry)),
+        serde_json::to_string_pretty(m).unwrap().as_bytes(),
+    )
 }
 
 pub fn list(store: &dyn VaultStore) -> Vec<TrashMeta> {
@@ -68,7 +71,9 @@ pub fn get(store: &dyn VaultStore, entry: &str) -> Option<TrashMeta> {
     if entry.contains('/') || entry.contains("..") {
         return None;
     }
-    let b = store.read(&format!("{}/meta.json", entry_dir(entry))).ok()?;
+    let b = store
+        .read(&format!("{}/meta.json", entry_dir(entry)))
+        .ok()?;
     let mut m: TrashMeta = serde_json::from_slice(&b).ok()?;
     m.entry = entry.to_string();
     Some(m)

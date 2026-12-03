@@ -104,14 +104,20 @@ impl FsVaultStore {
     }
     fn abs(&self, p: &str) -> PathBuf {
         let mut pb = self.root.clone();
-        for part in p.split('/').filter(|s| !s.is_empty() && *s != "." && *s != "..") {
+        for part in p
+            .split('/')
+            .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+        {
             pb.push(part);
         }
         pb
     }
     fn rel(&self, abs: &Path) -> Option<String> {
         let r = abs.strip_prefix(&self.root).ok()?;
-        let parts: Vec<String> = r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+        let parts: Vec<String> = r
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
         Some(parts.join("/"))
     }
     /// Converts an absolute path reported by the watcher into a vault path.
@@ -127,7 +133,12 @@ fn entry_of(rel: String, md: &fs::Metadata) -> Entry {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
-    Entry { path: rel, is_dir: md.is_dir(), size: md.len(), mtime }
+    Entry {
+        path: rel,
+        is_dir: md.is_dir(),
+        size: md.len(),
+        mtime,
+    }
 }
 
 impl VaultStore for FsVaultStore {
@@ -141,7 +152,10 @@ impl VaultStore for FsVaultStore {
         }
         let tmp = target.with_file_name(format!(
             ".{}.{}.tmp",
-            target.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+            target
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default(),
             crate::id::new_id()
         ));
         {
@@ -162,7 +176,10 @@ impl VaultStore for FsVaultStore {
         if let Some(dir) = target.parent() {
             fs::create_dir_all(dir)?;
         }
-        let mut f = fs::OpenOptions::new().create(true).append(true).open(target)?;
+        let mut f = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(target)?;
         f.write_all(data)?;
         f.flush()
     }

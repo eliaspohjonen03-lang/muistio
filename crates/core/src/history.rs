@@ -55,7 +55,11 @@ pub fn list(store: &dyn VaultStore, id: &str) -> Vec<Version> {
         .filter(|e| !e.is_dir && e.path.ends_with(".md"))
         .map(|e| {
             let s = basename(&e.path).trim_end_matches(".md").to_string();
-            Version { time: stamp_to_iso(&s), version: s, size: e.size }
+            Version {
+                time: stamp_to_iso(&s),
+                version: s,
+                size: e.size,
+            }
         })
         .collect();
     v.sort_by(|a, b| b.version.cmp(&a.version));
@@ -68,7 +72,10 @@ pub fn latest_ms(store: &dyn VaultStore, id: &str) -> Option<i64> {
 
 pub fn read(store: &dyn VaultStore, id: &str, version: &str) -> std::io::Result<Vec<u8>> {
     if version.contains('/') || version.contains("..") {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "bad version"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "bad version",
+        ));
     }
     store.read(&format!("{DIR}/{id}/{version}.md"))
 }

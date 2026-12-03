@@ -24,7 +24,9 @@ pub fn watch(root: &Path, on_batch: impl Fn() + Send + 'static) -> notify::Resul
             let relevant = ev.paths.iter().any(|p| {
                 !p.components().any(|c| {
                     let s = c.as_os_str().to_string_lossy();
-                    s == ".muistikartta" || s.starts_with(".mk-") || (s.starts_with('.') && s.ends_with(".tmp"))
+                    s == ".muistikartta"
+                        || s.starts_with(".mk-")
+                        || (s.starts_with('.') && s.ends_with(".tmp"))
                 })
             });
             if relevant {

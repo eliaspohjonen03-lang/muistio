@@ -28,16 +28,21 @@ pub struct Markup {
     pub tags: Vec<String>,
 }
 
-static REF_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(!?)\[\[([^\[\]\|\n]+)(?:\|([^\[\]\n]*))?\]\]").unwrap());
+static REF_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(!?)\[\[([^\[\]\|\n]+)(?:\|([^\[\]\n]*))?\]\]").unwrap());
 static TAG_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?:^|[\s(\[])#([\p{L}\p{N}_-]+)").unwrap());
-static MDIMG_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"!\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)").unwrap());
+static MDIMG_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"!\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)").unwrap());
 
 pub fn is_attachment_target(t: &str) -> bool {
     t.contains('/') || {
         let lower = t.to_ascii_lowercase();
-        [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".m4a", ".opus", ".ogg", ".mp3", ".wav", ".webm", ".mp4", ".pdf"]
-            .iter()
-            .any(|e| lower.ends_with(e))
+        [
+            ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".m4a", ".opus", ".ogg", ".mp3",
+            ".wav", ".webm", ".mp4", ".pdf",
+        ]
+        .iter()
+        .any(|e| lower.ends_with(e))
     }
 }
 
@@ -45,9 +50,15 @@ pub fn attachment_kind(path: &str) -> Option<&'static str> {
     let l = path.to_ascii_lowercase();
     if l.ends_with(".excalidraw.svg") {
         Some("drawing")
-    } else if [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].iter().any(|e| l.ends_with(e)) {
+    } else if [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]
+        .iter()
+        .any(|e| l.ends_with(e))
+    {
         Some("image")
-    } else if [".m4a", ".opus", ".ogg", ".weba", ".mp3", ".wav"].iter().any(|e| l.ends_with(e)) {
+    } else if [".m4a", ".opus", ".ogg", ".weba", ".mp3", ".wav"]
+        .iter()
+        .any(|e| l.ends_with(e))
+    {
         Some("audio")
     } else if [".mp4", ".webm"].iter().any(|e| l.ends_with(e)) {
         Some("video")
@@ -80,7 +91,10 @@ fn in_ranges(rs: &[Range<usize>], i: usize) -> bool {
 
 fn line_bounds(body: &str, start: usize, end: usize) -> (usize, usize) {
     let ls = body[..start].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    let le = body[end..].find('\n').map(|i| end + i).unwrap_or(body.len());
+    let le = body[end..]
+        .find('\n')
+        .map(|i| end + i)
+        .unwrap_or(body.len());
     (ls, le)
 }
 
@@ -97,7 +111,13 @@ pub fn find_refs(body: &str) -> Vec<Ref> {
         let label = c.get(3).map(|l| l.as_str().to_string());
         let (ls, le) = line_bounds(body, m.start(), m.end());
         let block = embed && body[ls..le].trim() == m.as_str();
-        out.push(Ref { target, label, block, embed, range: m.range() });
+        out.push(Ref {
+            target,
+            label,
+            block,
+            embed,
+            range: m.range(),
+        });
     }
     out
 }
@@ -148,7 +168,10 @@ pub fn parse(body: &str) -> Markup {
 
 /// Rewrites references. `f(target, label, embed)` returns the new
 /// `(target, label)` or `None` to keep the reference unchanged.
-pub fn rewrite_refs(body: &str, mut f: impl FnMut(&str, Option<&str>, bool) -> Option<(String, Option<String>)>) -> String {
+pub fn rewrite_refs(
+    body: &str,
+    mut f: impl FnMut(&str, Option<&str>, bool) -> Option<(String, Option<String>)>,
+) -> String {
     let refs = find_refs(body);
     let mut out = String::with_capacity(body.len());
     let mut last = 0;
@@ -158,7 +181,8 @@ pub fn rewrite_refs(body: &str, mut f: impl FnMut(&str, Option<&str>, bool) -> O
                 "{}[[{}{}]]",
                 if r.embed { "!" } else { "" },
                 t,
-                l.map(|l| format!("|{}", l.replace(['[', ']', '|', '\n'], ""))).unwrap_or_default()
+                l.map(|l| format!("|{}", l.replace(['[', ']', '|', '\n'], "")))
+                    .unwrap_or_default()
             );
             out.push_str(&body[last..r.range.start]);
             out.push_str(&new);
@@ -174,7 +198,10 @@ pub fn rewrite_refs(body: &str, mut f: impl FnMut(&str, Option<&str>, bool) -> O
 pub fn remove_embed(body: &str, id: &str) -> String {
     let mut s = body.to_string();
     loop {
-        let r = match find_refs(&s).into_iter().find(|r| r.embed && r.target == id) {
+        let r = match find_refs(&s)
+            .into_iter()
+            .find(|r| r.embed && r.target == id)
+        {
             Some(r) => r,
             None => return s,
         };
@@ -194,7 +221,10 @@ pub fn remove_embed(body: &str, id: &str) -> String {
         } else {
             let mut start = r.range.start;
             let end = r.range.end;
-            if start > 0 && s[..start].ends_with(' ') && (end >= s.len() || s[end..].starts_with([' ', '.', ',', '\n'])) {
+            if start > 0
+                && s[..start].ends_with(' ')
+                && (end >= s.len() || s[end..].starts_with([' ', '.', ',', '\n']))
+            {
                 start -= 1;
             }
             s.replace_range(start..end, "");
@@ -211,9 +241,15 @@ pub fn embed_text(id: &str, label: &str) -> String {
 pub fn insert_embed(body: &str, id: &str, label: &str, before: Option<&str>) -> String {
     let line = embed_text(id, label);
     if let Some(b) = before {
-        if let Some(r) = find_refs(body).into_iter().find(|r| r.embed && r.target == b) {
+        if let Some(r) = find_refs(body)
+            .into_iter()
+            .find(|r| r.embed && r.target == b)
+        {
             // start of the paragraph containing the reference
-            let mut ps = body[..r.range.start].rfind("\n\n").map(|i| i + 2).unwrap_or(0);
+            let mut ps = body[..r.range.start]
+                .rfind("\n\n")
+                .map(|i| i + 2)
+                .unwrap_or(0);
             if r.block {
                 let (ls, _) = line_bounds(body, r.range.start, r.range.end);
                 ps = ls;
@@ -253,7 +289,9 @@ mod tests {
 
     #[test]
     fn rewrites_labels() {
-        let out = rewrite_refs(B, |t, _, _| (t == "budj000001").then(|| (t.to_string(), Some("Budjetti 2028".into()))));
+        let out = rewrite_refs(B, |t, _, _| {
+            (t == "budj000001").then(|| (t.to_string(), Some("Budjetti 2028".into())))
+        });
         assert!(out.contains("[[budj000001|Budjetti 2028]]"));
         assert_eq!(out.len(), B.len());
     }

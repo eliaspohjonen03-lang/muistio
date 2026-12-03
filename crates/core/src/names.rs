@@ -12,7 +12,13 @@ pub const MAX_NAME: usize = 120;
 pub fn sanitize(title: &str) -> String {
     let mut s: String = title
         .chars()
-        .map(|c| if FORBIDDEN.contains(&c) || c.is_control() { '_' } else { c })
+        .map(|c| {
+            if FORBIDDEN.contains(&c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     s = s.trim().trim_end_matches(['.', ' ']).to_string();
     if s.starts_with('.') {
@@ -25,7 +31,12 @@ pub fn sanitize(title: &str) -> String {
         s.push('_');
     }
     if s.chars().count() > MAX_NAME {
-        s = s.chars().take(MAX_NAME).collect::<String>().trim_end().to_string();
+        s = s
+            .chars()
+            .take(MAX_NAME)
+            .collect::<String>()
+            .trim_end()
+            .to_string();
     }
     s
 }
@@ -39,7 +50,10 @@ pub fn unique(stem: &str, taken: impl Fn(&str) -> bool) -> String {
     let mut i = 2;
     loop {
         let suffix = format!(" ({i})");
-        let base: String = stem.chars().take(MAX_NAME - suffix.chars().count()).collect();
+        let base: String = stem
+            .chars()
+            .take(MAX_NAME - suffix.chars().count())
+            .collect();
         let cand = format!("{}{}", base.trim_end(), suffix);
         if !taken(&cand) {
             return cand;
@@ -69,7 +83,10 @@ mod tests {
     #[test]
     fn unique_names() {
         let taken = ["a", "a (2)"];
-        assert_eq!(unique("a", |n| taken.iter().any(|t| t.eq_ignore_ascii_case(n))), "a (3)");
+        assert_eq!(
+            unique("a", |n| taken.iter().any(|t| t.eq_ignore_ascii_case(n))),
+            "a (3)"
+        );
         assert_eq!(unique("b", |_| false), "b");
     }
 }
