@@ -187,3 +187,9 @@ Iso muutos tietokoneen käyttöliittymään.
 ### 13. Alaosion alaosio muistiinpanosivulla
 - Alaosiolle pitää voida luoda alaosio suoraan sivulla ilman siirtymistä
   (osa kohtaa 12).
+
+### 17. Kursori upotetuissa alaosioissa
+- Kursorin ilmestyminen erityisesti upotettuihin alaosioihin on ongelmallista.
+- Avoinna: tarkka oire (ei näy / väärä kohta / ei ilmesty klikatessa /
+  ei pääse alaosioiden väliin / nuolinäppäimet / kaksi kursoria) ja
+  versio (kokeilu vai julkaistu).
