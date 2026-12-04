@@ -24,10 +24,11 @@ Iso muutos tietokoneen käyttöliittymään.
 - Yläpalkin välilehdet siirtyvät sivuvalikkoon puun yläpuolelle, tiiviisti.
   Erottava viiva (tms.) välilehtien ja puun välissä.
 - Järjestys: **Koti**, **Kartta**, **Muistiinpanot**, **Haku**.
+  (Haku ei ole oma ruutu – ks. havainto 4.)
 - Erillinen "Puu"-välilehti poistuu – puu näkyy sivuvalikossa koko ajan.
 - Puun yläreunassa piilota/näytä-painike: puu liukuu vasemmalle piiloon
   ja takaisin.
-- Kartta, Muistiinpanot ja Haku ovat päälle/pois-kytkimiä: klikkaus avaa
+- Kartta ja Muistiinpanot ovat päälle/pois-kytkimiä: klikkaus avaa
   tai sulkee ruudun.
 - Jokaisen kohdan vieressä myös "avaa koko ruudulle": muut sulkeutuvat ja
   klikattu aukeaa yksin.
@@ -36,8 +37,10 @@ Iso muutos tietokoneen käyttöliittymään.
 **Sisältöalue**
 - Oletus (Koti): puu sivussa, loppu alue jaettu kahtia – vasemmalla
   muistiinpanot, oikealla kartta.
-- Jos Kartta, Muistiinpanot ja Haku ovat kaikki päällä → alue jaetaan
-  kolmeen ruutuun.
+- ~~Kolmen ruudun jako (Kartta + Muistiinpanot + Haku)~~ – poistui, koska
+  haku ei ole enää ruutu. Ruutuja on enintään kaksi.
+- Jos kaikki ruudut suljetaan → palataan Koti-näkymään (puoliksi
+  muistiinpanot, puoliksi kartta).
 - Jokaisen ruudun yläreunassa:
   - **kokonäyttö**-nappi: ruutu täyttää koko jäljellä olevan alueen.
     - Kartta kokonäytöllä → myös puu piiloutuu.
@@ -55,7 +58,6 @@ Iso muutos tietokoneen käyttöliittymään.
 - Asetukset: mihin – sivuvalikon alareunaan?
 - Muistetaanko ruutujen tila ja jakosuhteet seuraavalla käynnistyksellä?
   Voiko jakoviivaa raahata?
-- Kun kaikki ruudut suljetaan, mitä näytetään?
 - "Yhteydet"-paneeli: missä se on uudessa asettelussa?
 
 ### 3. Touchpadin nipistyszoomaus
@@ -64,3 +66,25 @@ Iso muutos tietokoneen käyttöliittymään.
 - Teknistä: Windowsin WebView2:ssa nipistys tulee `wheel`-tapahtumina,
   joissa `ctrlKey = true` – tämä pitää ohjata kartan zoomiin ja estää
   selaimen oma sivuzoomaus.
+
+### 4. Haku pudotusvalikoksi, ei omaksi sivuksi
+- Haku-kohdan klikkaus ei avaa omaa näkymää, vaan avoimen sivun
+  yläpalkkiin ilmestyy hakukenttä.
+- Tulokset/ehdotukset aukeavat kentän alle pudotusvalikkona, kuten
+  selaimen hakukentissä. Valinta avaa sivun.
+- Tarkennettava: säilyvätkö nykyisen hakusivun ominaisuudet (osumien
+  korostus, syyt "otsikko/teksti/haarassa…", viimeksi avatut, Ctrl+K)
+  pudotusvalikossa?
+
+### 5. Hakuoperaattoreille selitykset tooltippiin
+- Hakukentän vihjeessä luetellaan `under:`, `link:`, `near:`, `has:` jne.
+  ilman selitystä mitä ne tekevät.
+- Tooltipiin (ja/tai pudotusvalikon ohjeeseen) selitys jokaisesta, esim.
+  - `under:Sivu` – sivut, jotka ovat sivun "Sivu" alla puussa
+  - `link:Sivu` – sivut, jotka linkittävät sivulle "Sivu"
+  - `near:"Sivu"~2` – sivut enintään 2 askeleen päässä kartalla/linkeissä
+  - `has:image|audio|video|drawing` – sivut, joissa on kyseinen liite
+  - `modified:` / `created:` – päivämäärärajaus
+  - `#tagi`, `"tarkka lause"`, `-sana` (poissulku)
+- Selitykset tarkistetaan toteutusvaiheessa `src/views/SearchView.tsx`:n
+  todellista toimintaa vasten.
