@@ -62,8 +62,8 @@ Iso muutos tietokoneen käyttöliittymään.
   (Koti / Kartta / Muistiinpanot / Haku) jää näkyviin, jotta
   muistiinpanot saa avattua takaisin.
 
-**Avoin kysymys**
-- Koskeeko asettelu vain leveää näyttöä? Kännykkänäkymä ennallaan?
+- Koskee vain tietokonetta (leveä näyttö). Kännykkänäkymä pysyy
+  ennallaan, koska sinne ei mahdu useampaa ruutua.
 
 ### 3. Touchpadin nipistyszoomaus
 - Kahden sormen nipistys (sormet lähemmäs/kauemmas) zoomaa.
@@ -91,5 +91,21 @@ Iso muutos tietokoneen käyttöliittymään.
   - `has:image|audio|video|drawing` – sivut, joissa on kyseinen liite
   - `modified:` / `created:` – päivämäärärajaus
   - `#tagi`, `"tarkka lause"`, `-sana` (poissulku)
+- Valmiit selitystekstit löytyvät jo `src/i18n/fi.json`:sta
+  (`search.helpUnder`, `helpLink` …) – käytetään niitä.
 - Selitykset tarkistetaan toteutusvaiheessa `src/views/SearchView.tsx`:n
   todellista toimintaa vasten.
+
+### 6. Kartan tilat sivuvalikkoon valintaruuduiksi (vain tietokone)
+- Nyt kartan yläreunassa painikkeet: Hierarkia / Molemmat / Verkko / Oma.
+- Uusi: painikkeet poistuvat kartalta, ja sivuvalikossa (Kartta-kohdan
+  alla) on valintaruudut:
+  - ☐ Hierarkia
+  - ☐ Verkko
+  - molemmat voivat olla valittuina yhtä aikaa (= nykyinen "Molemmat")
+- Lisäksi valittavissa **Oma asettelu**.
+- Kännykällä nykyinen toteutus säilyy.
+- Tarkennettava: onko Oma asettelu kolmas valintaruutu vai erillinen
+  kytkin, joka toimii Hierarkia/Verkko-valinnan kanssa (esim. omat
+  sijainnit + valitut viivat)? Mitä näytetään, jos kumpaakaan ruutua ei
+  ole valittu?
