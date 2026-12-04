@@ -150,7 +150,10 @@ export default function MapView() {
     if (mode === 'free') {
       const base = cache.tree?.vault === vault ? cache.tree.pos : radial(g)
       const p: Pos = {}
-      for (const id of ids) p[id] = freePos?.[id] ?? base[id]
+      for (const id of ids) {
+        const v = freePos?.[id] ?? base[id]
+        if (v) p[id] = v
+      }
       return { pos: placeNew(g, p, ids), iso: new Set<string>() }
     }
     const key: Mode = mode === 'both' ? 'tree' : mode

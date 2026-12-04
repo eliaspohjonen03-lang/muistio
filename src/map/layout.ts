@@ -51,6 +51,18 @@ export function radial(g: G): Pos {
     const out: Pos = {}
     const seen = new Set<string>()
     const walk = (id: string | null, a0: number, a1: number, depth: number) => {
+      // Children stay in front of their parent: on the next ring they may spread
+      // only over the angle that ring can reach without crossing the parent's
+      // ring (2·acos(r/(r+1))). Without this, a lone big branch got almost the
+      // whole circle and its subpages were flung all around the map.
+      if (id !== null && depth > 0) {
+        const cap = 2 * Math.acos(depth / (depth + 1))
+        if (a1 - a0 > cap) {
+          const m = (a0 + a1) / 2
+          a0 = m - cap / 2
+          a1 = m + cap / 2
+        }
+      }
       const ks = kidsOf(id).filter((k) => !seen.has(k))
       const tot = ks.reduce((s, k) => s + (leaves.get(k) ?? 1), 0)
       let a = a0
@@ -265,7 +277,7 @@ export function placeNew(g: G, pos: Pos, ids: string[]) {
     const par = g.primary(id) ?? g.parents(id)[0]
     const base = par && out[par] ? out[par] : [0, 0]
     // a free spot on a small circle around the parent
-    const used = Object.values(out)
+    const used = Object.values(out).filter(Boolean)
     let best: [number, number] = [base[0] + 60, base[1]]
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2 + Math.atan2(base[1], base[0])

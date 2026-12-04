@@ -1,6 +1,7 @@
 {
   "app": { "name": "Mind Bank" },
   "tabs": { "pages": "Sivut", "map": "Kartta", "tree": "Puu", "search": "Haku", "settings": "Asetukset" },
+  "crash": { "title": "Tämä näkymä kaatui {area}", "retry": "Yritä uudelleen" },
   "desk": {
     "home": "Koti", "homeHint": "Muistiinpanot ja kartta rinnakkain", "map": "Kartta", "notes": "Muistiinpanot", "search": "Haku",
     "settings": "Asetukset", "hier": "Hierarkia", "net": "Verkko", "own": "Oma asettelu", "full": "Koko ruudulle: {name}",

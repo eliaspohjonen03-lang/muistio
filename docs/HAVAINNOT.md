@@ -20,6 +20,13 @@ Havainnot 7–13 on tehty kokeiluversioon (vain tietokone):
 - 12–13: "+ Alaosio" ja alaosion rivin "+" luovat alaosion paikalleen, nimi
   kirjoitetaan rivillä (Enter → tekstiin), tuplaklikkaus nimeää uudelleen.
 
+Korjattu kokeiluversiossa:
+- 14: koko ikkuna tyhjeni, kun kartalle tuli uusi sivu "Oma asettelu" -tilassa
+  (sivulla ei vielä ollut sijaintia → kaatuminen). Korjattu, ja lisäksi
+  virhe kaataa nyt vain yhden näkymän: tilalle tulee viesti ja "Yritä uudelleen".
+- 15: hierarkiakartassa yksi iso haara sinkoili koko kartan ympäri. Alasivut
+  saavat nyt levitä vain vanhempansa eteen, joten haara kasvaa ulospäin.
+
 ## Avoimet
 
 ### 1. Valitun välilehden hehku leikkautuu (tumma teema, Windows)

@@ -11,11 +11,14 @@ import '@fontsource/fredoka/500.css'
 import '@fontsource/fredoka/600.css'
 import './styles/app.css'
 import { App } from './App'
+import { Crash } from './components/Crash'
 import { boot } from './state/actions'
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <Crash>
+      <App />
+    </Crash>
   </React.StrictMode>,
 )
 boot()

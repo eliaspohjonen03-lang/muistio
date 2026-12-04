@@ -9,6 +9,7 @@
     "search": "Search",
     "settings": "Settings"
   },
+  "crash": { "title": "This view crashed {area}", "retry": "Try again" },
   "desk": {
     "home": "Home", "homeHint": "Notes and map side by side", "map": "Map", "notes": "Notes", "search": "Search",
     "settings": "Settings", "hier": "Hierarchy", "net": "Network", "own": "Own layout", "full": "Full screen: {name}",

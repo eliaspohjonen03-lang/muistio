@@ -7,6 +7,7 @@ import { useT } from '../i18n'
 import { setView, openAllSubs } from '../state/actions'
 import { setDesk, shown, home, togglePane, fullPane, closeDeskPane, reveal, mapFlags, setMapFlag, type DPane } from '../state/desk'
 import { Icon } from '../components/Icon'
+import { Crash } from '../components/Crash'
 import { DeskSearch } from '../components/DeskSearch'
 import { PagesView, PaneView, SideTree } from './PagesView'
 import { SettingsView } from './SettingsView'
@@ -136,7 +137,11 @@ export function DeskSide() {
         </button>
       </div>
       <div className="dtree" aria-hidden={rail}>
-        {!rail && <SideTree bare />}
+        {!rail && (
+          <Crash>
+            <SideTree bare />
+          </Crash>
+        )}
       </div>
       <div className="dfoot">
         <button className={'dnb' + (view === 'settings' ? ' on' : '')} title={t('desk.settings')} onClick={() => setView(view === 'settings' ? 'pages' : 'settings')}>
@@ -222,18 +227,24 @@ export function DeskWork() {
     <div className={'dws' + (drag ? ' dragging' : '')} ref={ws}>
       {sn && (
         <div className="dpane dnotes" style={{ flex: both ? `${desk.split} 1 0` : '1 1 0' }}>
-          <PagesView desk only={sm} tools={<NotesTools />} />
+          <Crash>
+            <PagesView desk only={sm} tools={<NotesTools />} />
+          </Crash>
         </div>
       )}
       {both && <div className="dsplit" role="separator" aria-orientation="vertical" aria-label={t('desk.split')} title={t('desk.split')} onPointerDown={onSplit} />}
       {sm && (
         <div className="dpane dmap" style={{ flex: both ? `${1 - desk.split} 1 0` : '1 1 0' }}>
           <Suspense fallback={<div className="note-s" style={{ padding: 20 }}>{t('common.loading')}</div>}>
-            <MapView />
+            <Crash>
+              <MapView />
+            </Crash>
           </Suspense>
           {sn && last > 0 && (
             <div className="dover">
+              <Crash key={panes[last].key}>
               <PaneView key={panes[last].key} pane={panes[last]} k={last} color={pal[last % pal.length]} narrow={false} desk />
+              </Crash>
             </div>
           )}
         </div>
