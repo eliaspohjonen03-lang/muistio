@@ -53,12 +53,17 @@ Iso muutos tietokoneen käyttöliittymään.
 - Sivun otsikko samaan pystylinjaan kuin muistiinpanojen teksti alla
   (nyt otsikko on vasemmassa yläkulmassa, irrallaan tekstistä).
 
-**Avoimia kysymyksiä ennen toteutusta**
+**Päätetyt tarkennukset**
+- Ruutujen välistä jakoviivaa voi raahata.
+- Avoimet ruudut ja niiden koot muistetaan seuraavalla käynnistyksellä.
+- Asetukset sivuvalikon alareunaan.
+- "Yhteydet"-painike Sivut-näkymässä sivun otsikon vieressä.
+- Kartta kokonäytöllä: puu piiloutuu, mutta sivuvalikon yläosa
+  (Koti / Kartta / Muistiinpanot / Haku) jää näkyviin, jotta
+  muistiinpanot saa avattua takaisin.
+
+**Avoin kysymys**
 - Koskeeko asettelu vain leveää näyttöä? Kännykkänäkymä ennallaan?
-- Asetukset: mihin – sivuvalikon alareunaan?
-- Muistetaanko ruutujen tila ja jakosuhteet seuraavalla käynnistyksellä?
-  Voiko jakoviivaa raahata?
-- "Yhteydet"-paneeli: missä se on uudessa asettelussa?
 
 ### 3. Touchpadin nipistyszoomaus
 - Kahden sormen nipistys (sormet lähemmäs/kauemmas) zoomaa.
@@ -72,9 +77,9 @@ Iso muutos tietokoneen käyttöliittymään.
   yläpalkkiin ilmestyy hakukenttä.
 - Tulokset/ehdotukset aukeavat kentän alle pudotusvalikkona, kuten
   selaimen hakukentissä. Valinta avaa sivun.
-- Tarkennettava: säilyvätkö nykyisen hakusivun ominaisuudet (osumien
-  korostus, syyt "otsikko/teksti/haarassa…", viimeksi avatut, Ctrl+K)
-  pudotusvalikossa?
+- Nykyisen hakusivun ominaisuudet säilyvät pudotusvalikossa: osumien
+  korostus, osumasyyt ("otsikko/teksti/haarassa…"), viimeksi avatut,
+  Ctrl+K.
 
 ### 5. Hakuoperaattoreille selitykset tooltippiin
 - Hakukentän vihjeessä luetellaan `under:`, `link:`, `near:`, `has:` jne.
