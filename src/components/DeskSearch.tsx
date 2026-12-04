@@ -133,7 +133,7 @@ export function DeskSearch() {
       <button className={'ib dshelp' + (help ? ' on' : '')} title={t('desk.searchHelp')} aria-label={t('desk.searchHelp')} aria-pressed={help} onClick={() => setHelp((v) => !v)}>
         ?
       </button>
-      <div className="ddrop" id="dsearch-list" role="listbox">
+      <div className="ddrop" id="dsearch-list" role="listbox" aria-label={t('desk.search')}>
         {help ? (
           <div className="dhelp">
             <div className="lbl">{t('search.help')}</div>

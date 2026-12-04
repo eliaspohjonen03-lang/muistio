@@ -1,4 +1,4 @@
-import { test, expect, openPage, body } from './fixture'
+import { test, expect, openPage, body, show } from './fixture'
 
 test.describe('editor', () => {
   test('read mode by default; double-click edits and the change is saved to the file', async ({ app: page }) => {
@@ -45,11 +45,13 @@ test.describe('editor', () => {
   })
 
   test('one click on a link opens the page next to it; opening a subpage does not start editing', async ({ app: page }) => {
+    await show(page, 'pages')
     await openPage(page, 'Neuroverkot')
     await page.locator('.pane').last().locator('a.wl', { hasText: 'Lineaarialgebra' }).first().click()
     await expect(page.locator('.pane')).toHaveCount(2)
     await expect(page.locator('.pane').last().locator('.phead')).toContainText('Lineaarialgebra')
-    await expect(page.locator('.ed.editing')).toHaveCount(0)
+    // the page that opened does not start editing (desktop text is always editable, but not focused)
+    await expect(page.locator('.pane').last().locator('.ed.editing')).toHaveCount(0)
   })
 })
 
@@ -126,7 +128,7 @@ test('files that are opened but not edited stay byte-identical, also with unknow
     await openPage(page, p.title)
     await page.waitForTimeout(150)
   }
-  await page.locator('[data-tab=map]').click()
+  await show(page, 'map')
   await page.waitForTimeout(800)
   const after = files(vault)
   expect(after.sort()).toEqual([...before.keys()].sort())

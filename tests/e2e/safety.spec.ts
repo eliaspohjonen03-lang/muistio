@@ -1,4 +1,4 @@
-import { test, expect, openPage, idOf, body, call } from './fixture'
+import { test, expect, openPage, idOf, body, call, show } from './fixture'
 
 test('delete with subpages, undo from the notice, and restore from the trash', async ({ app: page }) => {
   await openPage(page, 'Koneoppiminen')
@@ -19,7 +19,7 @@ test('delete with subpages, undo from the notice, and restore from the trash', a
   await page.locator('.sheet').getByRole('button', { name: 'Delete' }).last().click()
   await page.locator('.modal').getByRole('button', { name: 'Delete' }).click()
   await expect(page.locator('.side .sr', { hasText: 'Lineaarialgebra' })).toHaveCount(0)
-  await page.locator('[data-tab=settings]').click()
+  await show(page, 'settings')
   await page.locator('.settings').getByRole('button', { name: 'Restore' }).first().click()
   await expect.poll(() => body('Koneoppiminen')).toContain('|Lineaarialgebra]]')
   expect(await body('Lineaarialgebra')).toContain('#matematiikka')

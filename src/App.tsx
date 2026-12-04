@@ -101,7 +101,8 @@ export function App() {
   }, [view, narrow])
   // a page opened from the map (full screen) brings the notes back
   useEffect(() => {
-    if (seenKey.current !== null && firstKey !== seenKey.current && !narrow) reveal('notes')
+    // not while starting: the first page opening then must not undo a closed notes pane
+    if (seenKey.current !== null && firstKey !== seenKey.current && !narrow && getState().ready) reveal('notes')
     seenKey.current = firstKey
   }, [firstKey, narrow])
 

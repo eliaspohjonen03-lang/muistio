@@ -1,7 +1,8 @@
-import { test, expect, openPage, idOf, body, call } from './fixture'
+import { test, expect, openPage, idOf, body, call, show, mapChecks } from './fixture'
 
 test('parallel pages: three fit, the fourth collapses the first into a spine, closing restores', async ({ app: page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 })
+  await show(page, 'pages')
   await openPage(page, 'Projektit')
   const pane = (i: number) => page.locator('.pane').nth(i)
   await pane(0).locator('.sub', { hasText: 'Mökkiremontti' }).first().locator('.subh button').last().click()
@@ -33,31 +34,34 @@ test('the + in the page tree creates the page at that place in the tree and in t
   await expect(page.locator('.side .sr', { hasText: 'Laattavalinnat' })).toBeVisible()
 })
 
-test('map: four modes, and the same data gives the same map after a restart', async ({ app: page }) => {
-  await page.locator('[data-tab=map]').click()
-  const modes = page.getByRole('group', { name: 'Map mode' })
-  for (const m of ['Hierarchy', 'Both', 'Network', 'Custom']) {
-    await modes.getByRole('button', { name: m, exact: true }).click()
-    await expect(modes.getByRole('button', { name: m, exact: true })).toHaveAttribute('aria-pressed', 'true')
-  }
-  await modes.getByRole('button', { name: 'Network', exact: true }).click()
+test('map: hierarchy, network and own layout, and the same data gives the same map after a restart', async ({ app: page }) => {
+  await show(page, 'map')
+  const legend = page.locator('.dmap .legend')
+  await mapChecks(page, { hier: true, net: false, own: false })
+  await expect(legend).toContainText('subpage')
+  await expect(legend).not.toContainText('reference')
+  await mapChecks(page, { hier: true, net: true, own: false })
+  await expect(legend).toContainText('reference')
+  await mapChecks(page, { hier: true, net: true, own: true })
+  await expect(legend).toContainText(/drag/i)
+  await mapChecks(page, { hier: false, net: true, own: false })
+  await expect(legend).not.toContainText('subpage')
   await page.waitForTimeout(500)
   const at = () => page.evaluate(() => ['Mökkiremontti', 'Neuroverkot', 'Talous'].map((t) => (window as any).__mkMap.at(t)))
   const a = await at()
   expect(a.every((p: any) => Array.isArray(p))).toBe(true)
   await page.reload()
-  await page.locator('[data-tab=map]').click()
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.dmap canvas')).toBeVisible()
   await page.waitForTimeout(500)
   expect(await at()).toEqual(a)
 })
 
 test('search: conditions work and combine', async ({ app: page }) => {
-  await page.locator('[data-tab=search]').click()
+  await show(page, 'search')
   const titles = async (q: string) => {
-    await page.locator('.v-search input').fill(q)
+    await page.locator('.dsearch input').fill(q)
     await page.waitForTimeout(400)
-    return page.locator('.res .hit b').allTextContents()
+    return (await page.locator('.ddrop .dhit b').allTextContents()).map((x) => x.trim())
   }
   expect(await titles('under:Mökkiremontti #sähkö')).toEqual(['Sähkösuunnitelma'])
   expect(await titles('"kuusi ryhmää"')).toEqual(['Sähkösuunnitelma'])
@@ -65,9 +69,9 @@ test('search: conditions work and combine', async ({ app: page }) => {
   expect(await titles('link:Neuroverkot')).toEqual(expect.arrayContaining(['Lineaarialgebra']))
   expect(await titles('remontti -mökki')).not.toContain('Mökkiremontti')
   await titles('budjetti')
-  await expect(page.locator('.hit').first().locator('.snip mark').first()).toBeVisible()
-  await expect(page.locator('.hit').first().locator('.why')).toContainText('title')
-  await page.locator('.hit').first().click()
+  await expect(page.locator('.dhit').first().locator('.snip mark').first()).toBeVisible()
+  await expect(page.locator('.dhit').first().locator('.why')).toContainText('title')
+  await page.locator('.dhit').first().click()
   await expect(page.locator('.pane').last().locator('.phead')).toContainText('Budjetti 2027')
 })
 
@@ -84,28 +88,27 @@ test('narrow window shows the phone layout with the floating +', async ({ app: p
 })
 
 test('theme and language change at once and survive a restart', async ({ app: page }) => {
-  await page.locator('[data-tab=settings]').click()
+  await show(page, 'settings')
   await page.getByRole('button', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.locator('#lang').selectOption('fi')
-  await expect(page.locator('[data-tab=settings]')).toContainText('Asetukset')
+  await expect(page.locator('.dside .dfoot')).toContainText('Asetukset')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.locator('[data-tab=settings]')).toContainText('Asetukset')
+  await expect(page.locator('.dside .dfoot')).toContainText('Asetukset')
   const s = await call('app_info')
   expect(JSON.stringify(s)).toContain('"theme":"dark"')
 })
 
 test('map: pinch with two fingers zooms', async ({ app: page }) => {
-  await page.locator('[data-tab=map]').click()
-  await expect(page.locator('canvas')).toBeVisible()
+  await show(page, 'map')
   await page.waitForTimeout(500)
   const dist = async () => {
     const [a, b] = await page.evaluate(() => ['Projektit', 'Opiskelu'].map((t) => (window as any).__mkMap.at(t)))
     return Math.hypot(a[0] - b[0], a[1] - b[1])
   }
   const d0 = await dist()
-  const box = (await page.locator('canvas').boundingBox())!
+  const box = (await page.locator('.dmap canvas').boundingBox())!
   const cx = box.x + box.width / 2
   const cy = box.y + box.height / 2
   const cdp = await page.context().newCDPSession(page)
@@ -133,6 +136,7 @@ test('the connecting line follows when the page is scrolled', async ({ app: page
   const p = await call('page_get', { id })
   const filler = Array.from({ length: 40 }, (_, i) => `Täyterivi ${i + 1}.`).join('\n\n')
   await call('page_save', { id, body: filler + '\n\n' + p.body, baseHash: p.hash })
+  await show(page, 'pages')
   await openPage(page, 'Sähkösuunnitelma')
   const first = page.locator('.pane').last()
   await first.locator('a.wl', { hasText: 'Budjetti 2027' }).first().scrollIntoViewIfNeeded()
@@ -150,15 +154,36 @@ test('the connecting line follows when the page is scrolled', async ({ app: page
   expect(Math.abs(svg.y + parseFloat(start[2]) - (link.y + link.height / 2))).toBeLessThan(20)
 })
 
-test('map: line choices in the custom mode toggle and are remembered', async ({ app: page }) => {
-  await page.locator('[data-tab=map]').click()
-  await page.getByRole('group', { name: 'Map mode' }).getByRole('button', { name: 'Custom', exact: true }).click()
-  const lines = page.getByRole('group', { name: 'Lines shown' })
-  const refs = lines.getByRole('button', { name: 'References' })
-  const before = await refs.getAttribute('aria-pressed')
-  await refs.click()
-  await expect(refs).not.toHaveAttribute('aria-pressed', before!)
+test('map: the checkboxes start folded, show the choice, and are remembered', async ({ app: page }) => {
+  await show(page, 'map')
+  const exp = page.locator('.dside button.dexp')
+  await expect(exp).toHaveAttribute('aria-expanded', 'false')
+  // first run: hierarchy and network
+  await expect(page.locator('.dside .dsum')).toHaveText('Hierarchy + Network')
+  await mapChecks(page, { hier: true, net: false, own: true })
   await page.reload()
-  await page.locator('[data-tab=map]').click()
-  await expect(page.getByRole('group', { name: 'Lines shown' }).getByRole('button', { name: 'References' })).not.toHaveAttribute('aria-pressed', before!)
+  await expect(exp).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('.dside .dsum')).toHaveText('Hierarchy + Own layout')
+  await exp.click()
+  const boxes = page.locator('.dside .dchk input')
+  await expect(boxes.nth(0)).toBeChecked()
+  await expect(boxes.nth(1)).not.toBeChecked()
+  await expect(boxes.nth(2)).toBeChecked()
+})
+
+test('map: limited to one branch from the tree menu, and back to the whole map', async ({ app: page }) => {
+  await show(page, 'map')
+  const all = await page.evaluate(() => ['Projektit', 'Opiskelu', 'Neuroverkot'].map((t) => (window as any).__mkMap.at(t)))
+  expect(all.every((p: any) => Array.isArray(p))).toBe(true)
+  await page.locator('.side .sr', { hasText: 'Opiskelu' }).first().click({ button: 'right' })
+  await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Show only this branch on the map' }).click()
+  await expect(page.locator('.mscope')).toContainText('Opiskelu')
+  // a page outside the branch with no link to it leaves the map; the branch stays
+  await expect.poll(() => page.evaluate(() => (window as any).__mkMap.at('Mökkiremontti'))).toBeNull()
+  expect(await page.evaluate(() => Array.isArray((window as any).__mkMap.at('Neuroverkot')))).toBe(true)
+  await page.reload()
+  await expect(page.locator('.mscope')).toContainText('Opiskelu')
+  await page.locator('.mscope button').click()
+  await expect(page.locator('.mscope')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => Array.isArray((window as any).__mkMap.at('Mökkiremontti')))).toBe(true)
 })

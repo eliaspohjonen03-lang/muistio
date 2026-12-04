@@ -6,7 +6,7 @@ koska se ei vastannut sovellusta – demot tehdään jatkossa sovelluksen omasta
 Kokeiluversion omat ratkaisut (hyväksyttäviksi): kun puu piilotetaan tai kartta on
 kokonäytöllä, sivuvalikko kapenee kuvakkeiksi ja kartan valintaruudut ovat
 ponnahdusvalikossa; viittaus avaa sivun kartan päälle, kartan sivu avautuu
-muistiinpanoihin. Kesken: e2e-testit käyttävät vielä vanhaa välilehtipalkkia.
+muistiinpanoihin. E2e-testit päivitetty uuteen asetteluun (kierros 3).
 
 Havainnot 7–13 on tehty kokeiluversioon (vain tietokone):
 - 7: puun otsikossa ja muistiinpanoruudun palkissa "avaa kaikki / sulje kaikki";
@@ -52,6 +52,15 @@ Tehty kokeiluversioon (kierros 3):
   kokonaan, joten kartta ei saanut tapahtumaa. Nipistys kytketty päälle
   ikkunalle; muualla kuin kartalla nipistys ja Ctrl+rulla/zoomausnäppäimet
   estetään, ettei koko sovellus suurene. Ei testattavissa ilman Windowsia.
+
+Julkaisua varten (kierros 3):
+- E2e-testit päivitetty tietokoneen uuteen asetteluun; uudet testit kartan
+  valintaruuduille ja haaran rajaukselle. Kaikki 23 menevät läpi, myös
+  "avatut mutta muokkaamattomat tiedostot pysyvät tavulleen samoina".
+- Korjattu testien löytämä vika: suljettu muistiinpanoruutu palasi aina
+  sovelluksen käynnistyessä.
+- Saavutettavuus: muokkausnapiston 1./a./i.-painikkeiden ruudunlukijanimet ja
+  hakulistan nimi.
 
 Speksauksen muistiinpanot (toteutettu yllä):
 

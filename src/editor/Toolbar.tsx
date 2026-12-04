@@ -27,7 +27,8 @@ export function Toolbar({ paneKey }: { paneKey: number }) {
       type="button"
       className={(on ? 'on ' : '') + (cls ?? '')}
       title={t(k)}
-      aria-label={t(k)}
+      // the visible text must be part of the name (e.g. "1. Numbers")
+      aria-label={label && label !== t(k) ? `${label} ${t(k)}` : t(k)}
       aria-pressed={on === undefined ? undefined : on}
       onMouseDown={(e) => e.preventDefault()}
       onClick={run}

@@ -31,7 +31,8 @@ export const test = base.extend<{ app: Page }>({
     await call('settings_set', { patch: { theme: 'light', lang: 'en', recent: [], mapMode: null } })
     await page.addInitScript(() => ((window as any).__mkE2E = true))
     await page.goto('/')
-    await expect(page.locator('[data-tab=pages]')).toBeVisible()
+    // desktop layout (sidebar) or the phone layout (tabs)
+    await expect(page.locator('.dside, [data-tab=pages]').first()).toBeVisible()
     await use(page)
   },
 })
@@ -47,3 +48,50 @@ export async function openPage(page: Page, title: string) {
 }
 
 export { expect }
+
+/**
+ * Desktop: shows a part of the app with the sidebar. 'pages' = the notes
+ * alone, 'map' = the map alone, 'home' = both side by side, 'search' = the
+ * search box, 'settings' = settings.
+ */
+export async function show(page: Page, v: 'pages' | 'map' | 'home' | 'search' | 'settings') {
+  const side = page.locator('.dside')
+  const set = side.locator('.dfoot .dnb')
+  const setOn = async () => /\bon\b/.test((await set.getAttribute('class')) ?? '')
+  if (v === 'settings') {
+    if (!(await setOn())) await set.click()
+    await expect(page.locator('.settings')).toBeVisible()
+    return
+  }
+  if (await setOn()) await set.click()
+  if (v === 'search') {
+    await side.locator('[data-desk-search]').click()
+    await expect(page.locator('.dsearch input')).toBeVisible()
+    return
+  }
+  const map = side.locator('.dni .dnb').nth(0)
+  const notes = side.locator('.dni .dnb').nth(1)
+  const want = { pages: [false, true], map: [true, false], home: [true, true] }[v]
+  // switch the wanted one on first, so closing the other never leaves nothing
+  for (const [b, on] of [
+    [map, want[0]],
+    [notes, want[1]],
+  ] as const)
+    if (on && (await b.getAttribute('aria-pressed')) !== 'true') await b.click()
+  for (const [b, on] of [
+    [map, want[0]],
+    [notes, want[1]],
+  ] as const)
+    if (!on && (await b.getAttribute('aria-pressed')) === 'true') await b.click()
+  if (want[0]) await expect(page.locator('.dmap canvas')).toBeVisible()
+  if (want[1]) await expect(page.locator('.dnotes')).toBeVisible()
+}
+
+/** Desktop map checkboxes (Hierarchy, Network, Own layout); opens the folded list. */
+export async function mapChecks(page: Page, want: { hier: boolean; net: boolean; own: boolean }) {
+  const exp = page.locator('.dside button.dexp')
+  if ((await exp.getAttribute('aria-expanded')) !== 'true') await exp.click()
+  const boxes = page.locator('.dside .dchk input')
+  const vals = [want.hier, want.net, want.own]
+  for (let i = 0; i < 3; i++) if ((await boxes.nth(i).isChecked()) !== vals[i]) await boxes.nth(i).click()
+}

@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect, openPage, call } from './fixture'
+import { test, expect, openPage, call, show } from './fixture'
 
 // WCAG 2.1 A/AA rules (contrast, names, roles) on every main view, in both themes.
-const views = ['pages', 'map', 'tree', 'search', 'settings'] as const
+const views = ['home', 'pages', 'map', 'search', 'settings'] as const
 
 for (const theme of ['light', 'dark'] as const) {
   test(`no WCAG A/AA violations in the main views (${theme})`, async ({ app: page }) => {
@@ -11,7 +11,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openPage(page, 'Mökkiremontti')
     const problems: string[] = []
     for (const v of views) {
-      await page.locator(`[data-tab=${v}]`).click()
+      await show(page, v)
       await page.waitForTimeout(400)
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       for (const x of r.violations) problems.push(`${v}: ${x.id} – ${x.help} (${x.nodes.length}) ${x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)
@@ -24,7 +24,7 @@ test('everything on the pages view is reachable with the keyboard and focus is v
   await openPage(page, 'Mökkiremontti')
   await page.locator('body').click({ position: { x: 5, y: 5 } })
   const seen = new Set<string>()
-  const want = ['Pages', 'Map', 'Search', 'Connections', 'Subpage']
+  const want = ['Home', 'Map', 'Notes', 'Search', 'Connections', 'Subpage']
   for (let i = 0; i < 200 && !want.every((w) => [...seen].some((s) => s.includes(w))); i++) {
     await page.keyboard.press('Tab')
     const f = await page.evaluate(() => {
@@ -61,7 +61,7 @@ test('touch targets on the phone layout are at least 44 px', async ({ app: page 
 test('animations are off when the system asks for reduced motion', async ({ app: page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
-  await expect(page.locator('.tabs button').first()).toBeVisible()
-  const d = await page.evaluate(() => getComputedStyle(document.querySelector('.tabs button')!).transitionDuration)
+  await expect(page.locator('.dside .dnb').first()).toBeVisible()
+  const d = await page.evaluate(() => getComputedStyle(document.querySelector('.dside .dnb')!).transitionDuration)
   expect(d.split(',').every((x) => parseFloat(x) <= 0.01)).toBe(true)
 })
