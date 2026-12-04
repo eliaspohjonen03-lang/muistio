@@ -5,11 +5,11 @@ import { G } from '../state/graph'
 import { useT } from '../i18n'
 import { openOnly } from '../state/actions'
 
-const HELP = ['helpWord', 'helpPhrase', 'helpTag', 'helpUnder', 'helpLink', 'helpNear', 'helpHas', 'helpTime', 'helpNot']
+export const HELP = ['helpWord', 'helpPhrase', 'helpTag', 'helpUnder', 'helpLink', 'helpNear', 'helpHas', 'helpTime', 'helpNot']
 const EXAMPLES = ['#', 'under:', 'link:', 'near:""~2', 'has:image', 'modified:>2026-01-01', '"', '-']
 
 /** Snippet with \u0001…\u0002 around matches → <mark>. Markup of links is shown as titles. */
-function Snip({ s }: { s: string }) {
+export function Snip({ s }: { s: string }) {
   const clean = s
     .replace(/!?\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')
     .replace(/!?\[\[([^\]]*)\]\]/g, (_, x: string) => x.replace(/^.*\//, ''))
@@ -22,7 +22,7 @@ function Snip({ s }: { s: string }) {
   return <>{parts.map((p, i) => (p.startsWith('\u0001') ? <mark key={i}>{p.slice(1, -1)}</mark> : <span key={i}>{p}</span>))}</>
 }
 
-function reasonText(t: ReturnType<typeof useT>, r: Reason) {
+export function reasonText(t: ReturnType<typeof useT>, r: Reason) {
   switch (r.kind) {
     case 'title':
       return t('search.r_title')

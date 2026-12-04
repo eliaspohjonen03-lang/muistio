@@ -23,7 +23,7 @@ function useG() {
 
 // ------------------------------------------------------------------ side tree
 
-function SideTree() {
+export function SideTree({ bare = false }: { bare?: boolean }) {
   const t = useT()
   const g = useG()
   const panes = useStore((s) => s.panes)
@@ -119,8 +119,8 @@ function SideTree() {
     out.push(gap(i, 'g' + r.path))
   })
   return (
-    <nav className="side" aria-label={t('pages.sideTree')}>
-      <div className="sh">{t('pages.sideTitle')}</div>
+    <nav className={'side' + (bare ? ' bare' : '')} aria-label={t('pages.sideTree')}>
+      {!bare && <div className="sh">{t('pages.sideTitle')}</div>}
       <div role="tree" aria-label={t('pages.sideTree')}>
         {out}
       </div>
@@ -300,7 +300,8 @@ function Title({ pane, entry }: { pane: Pane; entry: React.MutableRefObject<Entr
   )
 }
 
-function PaneView({ pane, k, color, narrow }: { pane: Pane; k: number; color: string; narrow: boolean }) {
+/** `desk`: desktop workspace – title row on top, `tools` (search, full screen, ×) at its end. */
+export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane: Pane; k: number; color: string; narrow: boolean; desk?: boolean; tools?: React.ReactNode }) {
   const t = useT()
   const g = useG()
   const id = pane.id
@@ -314,8 +315,8 @@ function PaneView({ pane, k, color, narrow }: { pane: Pane; k: number; color: st
     <section className="pane" style={{ ['--pc' as any]: color }} data-pane={k} aria-label={g.title(id)}>
       <EdCtx.Provider value={{ paneIndex: k, paneKey: pane.key, path: id, pageId: id }}>
         <div className="ps">
-          <Toolbar paneKey={pane.key} />
-          <div className="phead">
+          {!desk && <Toolbar paneKey={pane.key} />}
+          <div className={'phead' + (desk ? ' dphead' : '')}>
             <div className="crumb">
               {path.map((a, i) => (
                 <span key={a} className={'cs-wrap' + (i === path.length - 1 ? ' lastc' : '')}>
@@ -334,12 +335,15 @@ function PaneView({ pane, k, color, narrow }: { pane: Pane; k: number; color: st
             >
               {t('pages.connections')} {conn}
             </button>
-            {n > 1 && (
+            {desk && <span className="grow" />}
+            {n > 1 && !(desk && k === 0) && (
               <button className="ib hide-phone" aria-label={t('pages.closePage')} title={t('pages.closePage')} onClick={() => closePane(k)}>
                 ×
               </button>
             )}
+            {tools}
           </div>
+          {desk && <Toolbar paneKey={pane.key} />}
           <PageEditor key={id} id={id} onReady={(e) => (entry.current = e)} />
           {inline.length > 0 && (
             <div className="isubs">
@@ -517,7 +521,8 @@ function FindBar({ onClose }: { onClose: () => void }) {
 
 // ------------------------------------------------------------------ view
 
-export function PagesView() {
+/** `only`: desktop with the map beside – just the first page here; the others open over the map. */
+export function PagesView({ desk = false, only = false, tools }: { desk?: boolean; only?: boolean; tools?: React.ReactNode } = {}) {
   const t = useT()
   const panes = useStore((s) => s.panes)
   const narrow = useStore((s) => s.narrow)
@@ -572,13 +577,14 @@ export function PagesView() {
   }, [])
 
   const pal = PALETTE[theme].pane
-  const visible = narrow ? 1 : fit
-  const firstShown = Math.max(0, panes.length - visible)
+  const visible = narrow || only ? 1 : fit
+  const firstShown = only ? 0 : Math.max(0, panes.length - visible)
+  const shownPanes = only ? panes.slice(0, 1) : panes.slice(firstShown)
   const g = new G(getState().graph, theme)
 
   return (
-    <div className="view v-pages">
-      {!narrow && <SideTree />}
+    <div className={'view v-pages' + (desk ? ' desk' : '')}>
+      {!narrow && !desk && <SideTree />}
       <div className="panes" ref={host}>
         {!panes.length && (
           <div className="welcome">
@@ -601,11 +607,11 @@ export function PagesView() {
               {g.title(p.id)}
             </button>
           ))}
-        {panes.slice(firstShown).map((p, i) => {
+        {shownPanes.map((p, i) => {
           const k = firstShown + i
-          return <PaneView key={p.key} pane={p} k={k} color={pal[k % pal.length]} narrow={narrow} />
+          return <PaneView key={p.key} pane={p} k={k} color={pal[k % pal.length]} narrow={narrow} desk={desk} tools={desk && i === 0 ? tools : undefined} />
         })}
-        {!narrow && <Connectors host={host} panes={panes} />}
+        {!narrow && !only && <Connectors host={host} panes={panes} />}
         {find && <FindBar onClose={() => setFind(false)} />}
       </div>
     </div>

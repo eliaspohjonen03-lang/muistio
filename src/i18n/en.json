@@ -9,6 +9,13 @@
     "search": "Search",
     "settings": "Settings"
   },
+  "desk": {
+    "home": "Home", "homeHint": "Notes and map side by side", "map": "Map", "notes": "Notes", "search": "Search",
+    "settings": "Settings", "hier": "Hierarchy", "net": "Network", "own": "Own layout", "full": "Full screen: {name}",
+    "unfull": "Back to split view", "close": "Close: {name}", "toggle": "Show or hide: {name}", "hideTree": "Hide tree",
+    "showTree": "Show tree", "split": "Drag to resize", "layers": "Map view", "searchHelp": "Search syntax",
+    "closeSearch": "Close search", "closeOver": "Close page – the map shows again"
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",

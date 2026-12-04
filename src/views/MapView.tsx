@@ -7,6 +7,8 @@ import { useT } from '../i18n'
 import { api } from '../api'
 import { openOnly, setSettings, createFromDialog, newPageDialog } from '../state/actions'
 import { radial, network, placeNew, primaryKids, type Pos } from '../map/layout'
+import { mapFlags, fullPane, closeDeskPane } from '../state/desk'
+import { Icon } from '../components/Icon'
 
 type Mode = 'tree' | 'both' | 'net' | 'free'
 const MODES: Mode[] = ['tree', 'both', 'net', 'free']
@@ -36,8 +38,26 @@ export default function MapView() {
   const mapPick = useStore((s) => s.mapPick)
   const narrow = useStore((s) => s.narrow)
   const g = useMemo(() => new G(gv, theme), [gv, theme])
-  const mode: Mode = (MODES.includes(settings?.mapMode as Mode) ? settings?.mapMode : 'tree') as Mode
+  const desk = useStore((s) => s.desk)
+  // desktop: the sidebar checkboxes decide the layout and the lines; phone: the old mode buttons
+  const flags = narrow ? null : mapFlags(desk, settings)
+  const mode: Mode = flags
+    ? flags.own
+      ? 'free'
+      : flags.net && !flags.hier
+        ? 'net'
+        : flags.hier && flags.net
+          ? 'both'
+          : 'tree'
+    : ((MODES.includes(settings?.mapMode as Mode) ? settings?.mapMode : 'tree') as Mode)
   const lines = settings?.mapLines ?? { h: true, s: true, l: true }
+  const show = flags
+    ? { tree: flags.hier, shared: flags.hier, refs: flags.net }
+    : {
+        tree: mode === 'tree' || mode === 'both' || (mode === 'free' && lines.h),
+        shared: mode === 'tree' || mode === 'both' || (mode === 'free' && lines.s),
+        refs: mode === 'both' || mode === 'net' || (mode === 'free' && lines.l),
+      }
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [withBranch, setWithBranch] = useState(true)
@@ -166,7 +186,10 @@ export default function MapView() {
     const c = cam.current
     return [(sx - w / 2) / c.z + c.x, (sy - h / 2) / c.z + c.y] as [number, number]
   }
+  /** Until the user pans or zooms, the map refits when its pane changes size. */
+  const touched = useRef(false)
   const zoomAt = (sx: number, sy: number, f: number) => {
+    touched.current = true
     const c = cam.current
     const [wx, wy] = toWorld(sx, sy)
     const z = Math.max(0.4, Math.min(6, c.z * f))
@@ -237,9 +260,7 @@ export default function MapView() {
     const dark = theme === 'dark'
     const ids = Object.keys(pos).filter((id) => visible.has(id))
     const focus = hover ?? sel
-    const tree = mode === 'tree' || mode === 'both' || (mode === 'free' && lines.h)
-    const shared = mode === 'tree' || mode === 'both' || (mode === 'free' && lines.s)
-    const refs = mode === 'both' || mode === 'net' || (mode === 'free' && lines.l)
+    const { tree, shared, refs } = show
     // highlight sets
     const pathEdges = new Set<string>()
     const related = new Set<string>()
@@ -371,7 +392,7 @@ export default function MapView() {
       ctx.setLineDash([])
     }
     // root
-    if (mode === 'tree' || mode === 'both') {
+    if ((mode === 'tree' || mode === 'both') && show.tree) {
       const r = S(ROOT)
       ctx.globalAlpha = 0.9
       ctx.fillStyle = ink
@@ -450,10 +471,38 @@ export default function MapView() {
     raf.current = requestAnimationFrame(() => drawRef.current())
   }
   useEffect(redraw)
+  const zoomRef = useRef(zoomAt)
+  zoomRef.current = zoomAt
+  const fitRef = useRef(fit)
+  fitRef.current = fit
+  const layoutKey = `${desk.full}${desk.notes}${desk.map}`
+  useEffect(() => {
+    touched.current = false
+  }, [layoutKey])
   useEffect(() => {
     const cv = canvasRef.current
     if (!cv) return
-    const ro = new ResizeObserver(redraw)
+    // A touchpad pinch comes as a wheel event with ctrlKey. Without a
+    // non-passive listener the webview would zoom the whole window instead.
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const r = cv.getBoundingClientRect()
+      const k = e.ctrlKey ? 0.01 : 0.0015
+      zoomRef.current(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * k))
+    }
+    cv.addEventListener('wheel', onWheel, { passive: false })
+    return () => cv.removeEventListener('wheel', onWheel)
+  }, [])
+  useEffect(() => {
+    const cv = canvasRef.current
+    if (!cv) return
+    let last = ''
+    const ro = new ResizeObserver(() => {
+      const k = `${cv.clientWidth}x${cv.clientHeight}`
+      if (k !== last && last && !touched.current) fitRef.current()
+      else redraw()
+      last = k
+    })
     ro.observe(cv)
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -529,6 +578,7 @@ export default function MapView() {
     }
     if (!d.moved && Math.hypot(x - d.sx, y - d.sy) < 5) return
     d.moved = true
+    touched.current = true
     if (d.kind === 'node' && d.start) {
       const dx = (x - d.sx) / cam.current.z
       const dy = (y - d.sy) / cam.current.z
@@ -620,10 +670,6 @@ export default function MapView() {
             const id = hit(x, y)
             if (id) openOnly(id)
           }}
-          onWheel={(e) => {
-            const [x, y] = local(e)
-            zoomAt(x, y, Math.exp(-e.deltaY * 0.0015))
-          }}
           onKeyDown={(e) => {
             const c = cam.current
             const step = 60 / c.z
@@ -664,22 +710,22 @@ export default function MapView() {
             </div>
           ) : (
             <>
-              <div className="seg" role="group" aria-label={t('map.modes')}>
+              {!flags && <div className="seg" role="group" aria-label={t('map.modes')}>
                 {MODES.map((m) => (
                   <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
                     {t('map.' + m)}
                   </button>
                 ))}
-              </div>
+              </div>}
               {mode === 'free' && (
                 <>
-                  <div className="seg" role="group" aria-label={t('map.lines')}>
+                  {!flags && <div className="seg" role="group" aria-label={t('map.lines')}>
                     {(['h', 's', 'l'] as const).map((k) => (
                       <button key={k} aria-pressed={lines[k]} onClick={() => setLines(k)}>
                         {t('map.line' + k.toUpperCase())}
                       </button>
                     ))}
-                  </div>
+                  </div>}
                   <div className="seg">
                     <button aria-pressed={withBranch} onClick={() => setWithBranch((v) => !v)}>
                       {t('map.withBranch')}
@@ -727,6 +773,20 @@ export default function MapView() {
               ◎
             </button>
           </div>
+          {flags && (
+            <div className="seg dtools" role="group">
+              <button
+                aria-label={desk.full === 'map' ? t('desk.unfull') : t('desk.full', { name: t('desk.map') })}
+                title={desk.full === 'map' ? t('desk.unfull') : t('desk.full', { name: t('desk.map') })}
+                onClick={() => fullPane('map')}
+              >
+                <Icon n={desk.full === 'map' ? 'unfull' : 'full'} />
+              </button>
+              <button aria-label={t('desk.close', { name: t('desk.map') })} title={t('desk.close', { name: t('desk.map') })} onClick={() => closeDeskPane('map')}>
+                <Icon n="x" />
+              </button>
+            </div>
+          )}
         </div>
         {large && !mapPick && (
           <div className="pban" style={{ position: 'absolute', top: 64, left: 10, zIndex: 3, fontSize: 13 }}>
@@ -734,19 +794,19 @@ export default function MapView() {
           </div>
         )}
         <div className="legend" aria-hidden={narrow}>
-          {(mode !== 'net') && (
+          {show.tree && (
             <div>
               <i style={{ borderTop: `3px solid ${colors.branch[0]}` }} />
               {t('map.legendChild')}
             </div>
           )}
-          {(mode !== 'net') && (
+          {show.shared && (
             <div>
               <i style={{ borderTop: `3px dotted ${colors.branch[1]}` }} />
               {t('map.legendShared')}
             </div>
           )}
-          {mode !== 'tree' && (
+          {show.refs && (
             <div>
               <i style={{ borderTop: `2px dashed ${colors.net}` }} />
               {t('map.legendLink')}

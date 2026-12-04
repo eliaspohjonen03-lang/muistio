@@ -12,6 +12,8 @@ import { SettingsView } from './views/SettingsView'
 import { open as openModal, anyOpen } from './state/modals'
 import { install } from './state/updates'
 import { G } from './state/graph'
+import { DeskSide, DeskWork, deskFollow } from './views/Desk'
+import { setDesk, reveal } from './state/desk'
 
 const MapView = lazy(() => import('./views/MapView'))
 
@@ -77,13 +79,6 @@ function PhoneTitle() {
   )
 }
 
-function DesktopTitle() {
-  const panes = useStore((s) => s.panes)
-  const titles = useStore((s) => s.graph.pages)
-  const top = panes[panes.length - 1]
-  return <h1 className="dtitle">{top ? titles[top.id]?.title ?? '' : ''}</h1>
-}
-
 export function App() {
   const t = useT()
   const ready = useStore((s) => s.ready)
@@ -94,6 +89,20 @@ export function App() {
   const update = useStore((s) => s.update)
   const installing = useStore((s) => s.installing)
   const appRef = useRef<HTMLDivElement>(null)
+  const firstKey = useStore((s) => s.panes[0]?.key ?? 0)
+  const seenKey = useRef<number | null>(null)
+
+  // Desktop has no tabs: views other than settings show up as panes.
+  useEffect(() => {
+    if (narrow || view === 'settings' || view === 'pages') return
+    deskFollow(view)
+    setState({ view: 'pages' })
+  }, [view, narrow])
+  // a page opened from the map (full screen) brings the notes back
+  useEffect(() => {
+    if (seenKey.current !== null && firstKey !== seenKey.current && !narrow) reveal('notes')
+    seenKey.current = firstKey
+  }, [firstKey, narrow])
 
   useEffect(() => {
     const el = appRef.current
@@ -104,14 +113,19 @@ export function App() {
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [ready])
+  }, [ready, narrow, vault])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
       if (!mod || anyOpen()) return
       const k = e.key.toLowerCase()
-      if (k === 'p') {
+      if (k === 'k' && !getState().narrow) {
+        e.preventDefault()
+        setState({ view: 'pages' })
+        reveal('notes')
+        setDesk({ search: true })
+      } else if (k === 'p') {
         e.preventDefault()
         openModal({ kind: 'picker', mode: 'quick' })
       } else if (k === 'n' && !e.shiftKey) {
@@ -150,10 +164,47 @@ export function App() {
       </>
     )
 
+  const extras = (
+    <>
+      {update && (
+        <div className="upd" role="status">
+          <b>{t('update.available', { v: update.version })}</b>
+          {update.notes && (
+            <details>
+              <summary>{t('settings.whatsNew')}</summary>
+              <div className="note-s" style={{ whiteSpace: 'pre-wrap', maxWidth: 360 }}>
+                {update.notes}
+              </div>
+            </details>
+          )}
+          <button className="btn" disabled={installing} onClick={install}>
+            {installing ? t('settings.installing') : t('update.install')}
+          </button>
+          <button className="btn ghost" onClick={() => setState({ update: null })}>
+            {t('update.later')}
+          </button>
+        </div>
+      )}
+      <Modals />
+      <Toasts />
+    </>
+  )
+
+  if (!narrow)
+    return (
+      <div className={'app desk' + (editing ? ' editing' : '')} data-view={view} ref={appRef}>
+        <DeskSide />
+        <main className="main">
+          <DeskWork />
+        </main>
+        {extras}
+      </div>
+    )
+
   return (
     <div className={'app' + (editing ? ' editing' : '') + (narrow ? ' narrow' : '')} data-view={view} ref={appRef}>
       <header className="top">
-        {view === 'pages' && (narrow ? <PhoneTitle /> : <DesktopTitle />)}
+        {view === 'pages' && <PhoneTitle />}
         <nav className="tabs" role="tablist" aria-label={t('app.name')}>
           {TABS.map((tb) => (
             <button key={tb.v} role="tab" aria-selected={view === tb.v} onClick={() => setView(tb.v)} data-tab={tb.v}>
@@ -178,27 +229,7 @@ export function App() {
       <button className="fab" aria-label={t('fab.new')} onClick={() => newPageDialog(getState().view)}>
         +
       </button>
-      {update && (
-        <div className="upd" role="status">
-          <b>{t('update.available', { v: update.version })}</b>
-          {update.notes && (
-            <details>
-              <summary>{t('settings.whatsNew')}</summary>
-              <div className="note-s" style={{ whiteSpace: 'pre-wrap', maxWidth: 360 }}>
-                {update.notes}
-              </div>
-            </details>
-          )}
-          <button className="btn" disabled={installing} onClick={install}>
-            {installing ? t('settings.installing') : t('update.install')}
-          </button>
-          <button className="btn ghost" onClick={() => setState({ update: null })}>
-            {t('update.later')}
-          </button>
-        </div>
-      )}
-      <Modals />
-      <Toasts />
+      {extras}
     </div>
   )
 }

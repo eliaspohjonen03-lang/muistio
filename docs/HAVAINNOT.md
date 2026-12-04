@@ -1,14 +1,12 @@
 # Havainnot – toteutusjono
 
-Havaintojen 2, 4, 5 ja 6 klikattava demo: `docs/ui-demo-2.html`.
-Demossa tehdyt omat ratkaisut (hyväksyttäviksi): kun puu piilotetaan tai
-kartta on kokonäytöllä, sivuvalikko kapenee kuvakekiskoksi (Koti, Kartta,
-kartan näkymävalinnat ponnahdusvalikossa, Muistiinpanot, Haku, Asetukset);
-kartan solmun klikkaus avaa sivun muistiinpanoihin, tekstin viittaus avaa
-sen kartan päälle; kapeassa kartassa hierarkia piirretään vasemmalta oikealle.
-
-Käyttäjän testauksessa löytyneitä vikoja ja toiveita. Kirjataan tänne ensin,
-toteutetaan useampi kerrallaan.
+Havainnot 2, 3 (nipistys), 4 ja 6 on tehty kokeiluna oikeaan sovellukseen
+(vain tietokone, kännykkä ennallaan). Ensimmäinen erillinen HTML-demo hylättiin,
+koska se ei vastannut sovellusta – demot tehdään jatkossa sovelluksen omasta koodista.
+Kokeiluversion omat ratkaisut (hyväksyttäviksi): kun puu piilotetaan tai kartta on
+kokonäytöllä, sivuvalikko kapenee kuvakkeiksi ja kartan valintaruudut ovat
+ponnahdusvalikossa; viittaus avaa sivun kartan päälle, kartan sivu avautuu
+muistiinpanoihin. Kesken: e2e-testit käyttävät vielä vanhaa välilehtipalkkia.
 
 ## Avoimet
 

@@ -17,6 +17,33 @@ export interface Pane {
   focusTitle?: boolean
 }
 
+/** Desktop workspace: which panes are shown and how (phone layout ignores this). */
+export interface Desk {
+  notes: boolean
+  map: boolean
+  full: null | 'notes' | 'map'
+  /** share of the width for the notes pane when both are shown */
+  split: number
+  treeHidden: boolean
+  search: boolean
+  /** map checkboxes; null = not chosen yet, derived from settings.mapMode */
+  hier: boolean | null
+  net: boolean | null
+  own: boolean | null
+}
+
+export const DESK_KEY = 'mb.desk'
+function loadDesk(): Desk {
+  const d: Desk = { notes: true, map: true, full: null, split: 0.5, treeHidden: false, search: false, hier: null, net: null, own: null }
+  try {
+    const raw = JSON.parse(localStorage.getItem(DESK_KEY) || '{}')
+    Object.assign(d, raw, { search: false })
+  } catch {
+    /* defaults */
+  }
+  return d
+}
+
 export interface Toast {
   id: number
   text: string
@@ -46,6 +73,7 @@ export interface State {
   narrow: boolean
   update: null | { version: string; notes: string }
   installing: boolean
+  desk: Desk
 }
 
 let state: State = {
@@ -69,6 +97,7 @@ let state: State = {
   narrow: false,
   update: null,
   installing: false,
+  desk: loadDesk(),
 }
 
 const subs = new Set<() => void>()
