@@ -103,9 +103,9 @@ Iso muutos tietokoneen käyttöliittymään.
   - ☐ Hierarkia
   - ☐ Verkko
   - molemmat voivat olla valittuina yhtä aikaa (= nykyinen "Molemmat")
-- Lisäksi valittavissa **Oma asettelu**.
+- Lisäksi valintaruutu ☐ **Oma asettelu** (sivut omilla, raahatuilla
+  paikoillaan; muuten automaattinen sijoittelu). Toimii yhdessä
+  Hierarkia/Verkko-ruutujen kanssa, jotka määräävät näkyvät viivat.
+- Kun Hierarkia ja Verkko ovat kumpikin pois: kaikki sivut näkyvät
+  kartalla ilman yhteysviivoja.
 - Kännykällä nykyinen toteutus säilyy.
-- Tarkennettava: onko Oma asettelu kolmas valintaruutu vai erillinen
-  kytkin, joka toimii Hierarkia/Verkko-valinnan kanssa (esim. omat
-  sijainnit + valitut viivat)? Mitä näytetään, jos kumpaakaan ruutua ei
-  ole valittu?
