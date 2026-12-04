@@ -188,8 +188,22 @@ Iso muutos tietokoneen käyttöliittymään.
 - Alaosiolle pitää voida luoda alaosio suoraan sivulla ilman siirtymistä
   (osa kohtaa 12).
 
-### 17. Kursori upotetuissa alaosioissa
-- Kursorin ilmestyminen erityisesti upotettuihin alaosioihin on ongelmallista.
-- Avoinna: tarkka oire (ei näy / väärä kohta / ei ilmesty klikatessa /
-  ei pääse alaosioiden väliin / nuolinäppäimet / kaksi kursoria) ja
-  versio (kokeilu vai julkaistu).
+### 17. Kursori ja maalaus upotetuissa alaosioissa
+- Kokeiluversiossa: kursori ei aina näy alaosion tekstissä, eikä maalattu
+  (valittu) teksti aina näy korostettuna.
+- Syy (todennettu): kun alaosion tekstiä klikataan tai maalataan, pääsivun
+  editori valitsee koko alaosion yhtenä kappaleena ja piilottaa oman
+  valintansa (ProseMirror-hideselection). Piilotus periytyy alaosioon:
+  maalauksen korostus muuttuu läpinäkyväksi ja kursori voi kadota.
+  Aiempi korjaus (kursorin väri) paikkasi vain oireen.
+- Korjaus: alaosion sisällä tapahtuvat hiiri- ja näppäintapahtumat jätetään
+  pääsivun editorilta käsittelemättä (node view stopEvent), jolloin pääsivu
+  ei valitse alaosiota; varmistukseksi tyyli, joka pitää alaosion kursorin ja
+  korostuksen näkyvissä.
+
+### 18. Karttakuva sotkuinen (kuva käyttäjältä)
+- Solmut ja nimet päällekkäin keskellä (Sovellusidea / 2026-12-02 /
+  Projektit / Kotisivu-uudistus / Sivuston rakenne), viivoja ristiin.
+- Esimerkkiaineistolla Hierarkia + Verkko on kokeiluversiossa siisti, joten
+  kuva on luultavasti Oma asettelu -tilasta (tallennetut/raahatut sijainnit)
+  tai julkaistusta versiosta. Avoinna: millä valinnoilla kuva on otettu.
