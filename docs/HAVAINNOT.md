@@ -207,3 +207,17 @@ Iso muutos tietokoneen käyttöliittymään.
 - Esimerkkiaineistolla Hierarkia + Verkko on kokeiluversiossa siisti, joten
   kuva on luultavasti Oma asettelu -tilasta (tallennetut/raahatut sijainnit)
   tai julkaistusta versiosta. Avoinna: millä valinnoilla kuva on otettu.
+
+### 19. Kartan rajaus yhteen haaraan
+- Kartalla voi valita yhden haaran: näkyy sen hierarkia ja verkosto.
+- Haaran ulkopuoliset sivut, joihin haarasta viitataan (tai jotka viittaavat
+  haaraan), näkyvät palloina haaran ulkopuolella.
+- Hierarkiassa näkyvät myös sivut, joilla on toinenkin vanhempi.
+- Ehdotukset (vahvistettavana): valinta puun rivivalikosta ja kartan
+  valintakortista ("Rajaa tähän haaraan"); kartan yläreunassa merkki
+  "Rajattu: <haara> ×"; ulkopuoliset sivut himmeämpinä ulkokehällä, vain
+  suorat viittaukset (1 askel), ei niiden alasivuja; Hierarkia/Verkko-valinnat
+  toimivat rajauksessa kuten ennenkin; rajaus muistetaan.
+- Avoinna: tarkoittaako "toinenkin parent" toisen vanhemman näyttämistä
+  ulkopuolisena pallona, vai haaran sivujen näyttämistä haarassa, vaikka
+  niiden ensisijainen vanhempi olisi muualla (vai molempia).
