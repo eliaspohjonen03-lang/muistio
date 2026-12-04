@@ -1,0 +1,55 @@
+name: Preview build
+
+# Builds a Windows installer of a work-in-progress branch so it can be tried
+# out without a release. The preview is a separate app ("Mind Bank (kokeilu)",
+# its own identifier and settings) that installs next to the released Mind
+# Bank. It publishes nothing and never touches the updater feed: the installer
+# is only uploaded as a workflow artifact, and the preview's own update check
+# is switched off. No signing keys are used.
+
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Make it a separate preview app
+        shell: pwsh
+        run: |
+          $c = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $c.productName = "Mind Bank (kokeilu)"
+          $c.identifier = "fi.mindbank.preview"
+          $c.app.windows[0].title = "Mind Bank (kokeilu)"
+          $c.bundle.createUpdaterArtifacts = $false
+          $c.plugins.updater.endpoints = @()
+          $c | ConvertTo-Json -Depth 32 | Set-Content src-tauri/tauri.conf.json -Encoding utf8
+      - name: Build installer
+        run: npx tauri build --bundles nsis
+      - name: Short commit id
+        id: sha
+        shell: pwsh
+        run: echo "short=$('${{ github.sha }}'.Substring(0,7))" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mind-bank-kokeilu-${{ steps.sha.outputs.short }}
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
