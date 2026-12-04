@@ -27,6 +27,18 @@ Korjattu kokeiluversiossa:
 - 15: hierarkiakartassa yksi iso haara sinkoili koko kartan ympäri. Alasivut
   saavat nyt levitä vain vanhempansa eteen, joten haara kasvaa ulospäin.
 
+Speksattavana (ei vielä toteutettu):
+
+### 16. Kartan valintaruudut sivupaneelissa kokoon taitettaviksi
+- Hierarkia / Verkko / Oma asettelu -valinnat taitetaan kokoon (collapsed).
+- Sovelluksen avautuessa ne ovat aina kokoon taitettuina.
+- Valinnat (mitkä ruudut on rastitettu) muistetaan seuraavaan käyttökertaan
+  (tämä toimii jo kokeiluversiossa).
+- Ensimmäisellä käyttökerralla sekä Hierarkia että Verkko on valittuna
+  (nyt oletus on vain Hierarkia, peritty vanhasta kartan tilasta).
+- Avoinna: millä valinnat avataan, ja näkyykö kokoon taitettuna yhteenveto
+  valinnoista (ks. keskustelu).
+
 ## Avoimet
 
 ### 1. Valitun välilehden hehku leikkautuu (tumma teema, Windows)
