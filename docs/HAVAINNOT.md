@@ -60,8 +60,7 @@ Iso muutos tietokoneen käyttöliittymään.
 
 ### 3. Touchpadin nipistyszoomaus
 - Kahden sormen nipistys (sormet lähemmäs/kauemmas) zoomaa.
-- Tarkennettava: koskeeko vain karttaa vai myös muistiinpanoja/koko
-  käyttöliittymää? (Oletus: kartta.)
+- Koskee karttaa. Muihin näkymiin ei tarvita.
 - Teknistä: Windowsin WebView2:ssa nipistys tulee `wheel`-tapahtumina,
   joissa `ctrlKey = true` – tämä pitää ohjata kartan zoomiin ja estää
   selaimen oma sivuzoomaus.
