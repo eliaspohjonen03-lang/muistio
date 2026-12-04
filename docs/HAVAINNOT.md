@@ -1,5 +1,12 @@
 # Havainnot – toteutusjono
 
+Havaintojen 2, 4, 5 ja 6 klikattava demo: `docs/ui-demo-2.html`.
+Demossa tehdyt omat ratkaisut (hyväksyttäviksi): kun puu piilotetaan tai
+kartta on kokonäytöllä, sivuvalikko kapenee kuvakekiskoksi (Koti, Kartta,
+kartan näkymävalinnat ponnahdusvalikossa, Muistiinpanot, Haku, Asetukset);
+kartan solmun klikkaus avaa sivun muistiinpanoihin, tekstin viittaus avaa
+sen kartan päälle; kapeassa kartassa hierarkia piirretään vasemmalta oikealle.
+
 Käyttäjän testauksessa löytyneitä vikoja ja toiveita. Kirjataan tänne ensin,
 toteutetaan useampi kerrallaan.
 
@@ -86,7 +93,7 @@ Iso muutos tietokoneen käyttöliittymään.
   ilman selitystä mitä ne tekevät.
 - Tooltipiin (ja/tai pudotusvalikon ohjeeseen) selitys jokaisesta, esim.
   - `under:Sivu` – sivut, jotka ovat sivun "Sivu" alla puussa
-  - `link:Sivu` – sivut, jotka linkittävät sivulle "Sivu"
+  - `link:Sivu` – sivut, jotka viittaavat sivuun "Sivu" tai joihin se viittaa
   - `near:"Sivu"~2` – sivut enintään 2 askeleen päässä kartalla/linkeissä
   - `has:image|audio|video|drawing` – sivut, joissa on kyseinen liite
   - `modified:` / `created:` – päivämäärärajaus
