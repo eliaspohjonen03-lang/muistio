@@ -12,6 +12,7 @@ import { SettingsView } from './views/SettingsView'
 import { open as openModal, anyOpen } from './state/modals'
 import { install } from './state/updates'
 import { G } from './state/graph'
+import { isTauri } from './api'
 import { DeskSide, DeskWork, deskFollow } from './views/Desk'
 import { setDesk, reveal } from './state/desk'
 
@@ -103,6 +104,28 @@ export function App() {
     if (seenKey.current !== null && firstKey !== seenKey.current && !narrow) reveal('notes')
     seenKey.current = firstKey
   }, [firstKey, narrow])
+
+  // Pending edits are saved before the window closes or goes to the background.
+  useEffect(() => {
+    const save = () => import('./editor/registry').then((m) => m.flushAll()).catch(() => {})
+    const vis = () => document.visibilityState === 'hidden' && save()
+    addEventListener('beforeunload', save)
+    document.addEventListener('visibilitychange', vis)
+    let un: (() => void) | null = null
+    let gone = false
+    if (isTauri)
+      import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
+        getCurrentWindow()
+          .onCloseRequested(() => Promise.race([save(), new Promise((r) => setTimeout(r, 3000))]).then(() => {}))
+          .then((f) => (gone ? f() : (un = f))),
+      )
+    return () => {
+      gone = true
+      un?.()
+      removeEventListener('beforeunload', save)
+      document.removeEventListener('visibilitychange', vis)
+    }
+  }, [])
 
   useEffect(() => {
     const el = appRef.current

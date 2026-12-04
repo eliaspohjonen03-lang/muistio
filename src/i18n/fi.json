@@ -22,6 +22,7 @@
     "openPath": "Avaa kansio"
   },
   "pages": {
+    "addSubHere": "Uusi alaosio tähän", "renameSub": "Kaksoisklikkaa nimeä muokataksesi", "expandAll": "Avaa kaikki", "collapseAll": "Sulje kaikki", "expandBranch": "Avaa koko haara", "collapseBranch": "Sulje koko haara",
     "connections": "Yhteydet", "closePage": "Sulje sivu", "back": "Takaisin", "sideTree": "Sivupuu", "sideTitle": "Sivut",
     "newHere": "Uusi sivu tähän", "multi": "Alaosiona usealla sivulla", "inNParents": "alaosiona {n} sivulla",
     "nSubpages": "{n} alaosiota", "oneSubpage": "1 alaosio", "also": "myös: {list}", "openBeside": "Avaa rinnalle",

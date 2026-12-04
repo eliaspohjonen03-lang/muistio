@@ -465,3 +465,12 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .dphead .crumb { order: 0 !important; flex-basis: auto !important; }
 .dtw { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
 .dfoot .dnb { width: 100%; }
+/* desktop: always editable – no edit frame, a text cursor everywhere */
+.ed.live .ProseMirror, .ed.live.editing .ProseMirror { box-shadow: none; cursor: text; }
+/* a selected subpage block hides the outer caret (ProseMirror-hideselection); the subpage's own editor keeps its caret */
+.ProseMirror .ProseMirror { caret-color: var(--ink); }
+.ed.live .ProseMirror > p:last-child:empty, .ed.live .ProseMirror > p:last-child:has(> br.ProseMirror-trailingBreak:only-child) { min-height: 1.6em; }
+.subh .subt-ed { cursor: text; border-radius: 6px; padding: 2px 6px; outline: 2px solid color-mix(in srgb, var(--bc, var(--link)) 60%, transparent); min-width: 4em; }
+.dthb { display: flex; margin-left: auto; }
+.dthb .dib { width: 30px; height: 30px; }
+.sr, .row { user-select: none; -webkit-user-select: none; }

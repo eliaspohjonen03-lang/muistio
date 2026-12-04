@@ -165,12 +165,18 @@ export async function createPage(opts: { title: string; parent?: string | null; 
   }
 }
 
-/** New subpage at the end of `parent` and opened beside the pane `k`. */
+/** New subpage at the end of `parent` and opened beside the pane `k` (phone) or in place (desktop). */
 export async function newSubpage(k: number, parent: string, before: string | null = null) {
   const id = await createPage({ title: t('common.newSubpage'), parent, before, embed: true })
   if (!id) return
   const panes = getState().panes
   const pk = panes.findIndex((p) => p.id === parent)
+  // desktop: the new subpage opens in place on the same page, its name ready to type
+  if (pk >= 0 && !getState().narrow) {
+    updatePane(panes[pk].key, (p) => ({ open: [...p.open, `${parent}/${id}`] }))
+    setState({ renameSub: id })
+    return
+  }
   if (pk >= 0) {
     updatePane(panes[pk].key, (p) => ({ open: [...p.open, `${parent}/${id}`] }))
     openFrom(pk, id, `sub:${parent}/${id}`, true)
@@ -337,4 +343,38 @@ export function dropTargetAt(x: number, y: number): { to: string | null; before:
   const pid = pane?.querySelector<HTMLElement>('.ed[data-page]')?.dataset.page
   if (pid) return { to: pid, before: null }
   return null
+}
+
+/** Desktop: a new subpage at the end of the subpage shown at `path` in pane `paneKey`, opened in place. */
+export async function newSubInPlace(paneKey: number, path: string, parent: string) {
+  const id = await createPage({ title: t('common.newSubpage'), parent, embed: true })
+  if (!id) return
+  updatePane(paneKey, (p) => ({ open: [...new Set([...p.open, path, `${path}/${id}`])] }))
+  setState({ renameSub: id })
+}
+
+/** Notes page: open (or close) every subpage shown in pane `paneKey`, at `path` and below ('' = the whole page). */
+export function openAllSubs(paneKey: number, path: string, open: boolean) {
+  const g = graph()
+  const pane = getState().panes.find((p) => p.key === paneKey)
+  if (!pane) return
+  const root = path || pane.id
+  const under = (x: string) => x === root || x.startsWith(root + '/')
+  if (!open) {
+    updatePane(paneKey, (p) => ({ open: p.open.filter((x) => (path ? !under(x) : false)) }))
+    return
+  }
+  const out: string[] = []
+  const walk = (p: string, id: string, depth: number) => {
+    if (depth > 12 || out.length > 3000) return
+    for (const k of g.kids(id)) {
+      if (p.split('/').includes(k)) continue
+      const kp = `${p}/${k}`
+      out.push(kp)
+      walk(kp, k, depth + 1)
+    }
+  }
+  if (path) out.push(path)
+  walk(root, root.split('/').pop()!, 0)
+  updatePane(paneKey, (p) => ({ open: [...new Set([...p.open, ...out])] }))
 }

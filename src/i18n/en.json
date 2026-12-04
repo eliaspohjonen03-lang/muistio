@@ -45,6 +45,7 @@
     "openPath": "Open folder"
   },
   "pages": {
+    "addSubHere": "New subpage here", "renameSub": "Double-click the name to edit it", "expandAll": "Expand all", "collapseAll": "Collapse all", "expandBranch": "Expand whole branch", "collapseBranch": "Collapse whole branch",
     "connections": "Connections",
     "closePage": "Close page",
     "back": "Back",

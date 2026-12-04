@@ -1,10 +1,10 @@
 // Desktop layout: a sidebar (Koti, Kartta, Muistiinpanot, Haku, the tree,
 // Asetukset) and a workspace with the notes and the map side by side.
 import { lazy, Suspense, useRef, useState } from 'react'
-import { useStore, getState } from '../state/store'
+import { useStore, getState, setState } from '../state/store'
 import { PALETTE } from '../state/graph'
 import { useT } from '../i18n'
-import { setView } from '../state/actions'
+import { setView, openAllSubs } from '../state/actions'
 import { setDesk, shown, home, togglePane, fullPane, closeDeskPane, reveal, mapFlags, setMapFlag, type DPane } from '../state/desk'
 import { Icon } from '../components/Icon'
 import { DeskSearch } from '../components/DeskSearch'
@@ -115,6 +115,16 @@ export function DeskSide() {
       <div className="dsep" />
       <div className="dth">
         <span className="dl">{t('pages.sideTitle')}</span>
+        {!rail && (
+          <span className="dthb">
+            <button className="dib" title={t('pages.expandAll')} aria-label={t('pages.expandAll')} onClick={() => setState((s) => ({ treeCmd: { seq: (s.treeCmd?.seq ?? 0) + 1, open: true } }))}>
+              <Icon n="expand" />
+            </button>
+            <button className="dib" title={t('pages.collapseAll')} aria-label={t('pages.collapseAll')} onClick={() => setState((s) => ({ treeCmd: { seq: (s.treeCmd?.seq ?? 0) + 1, open: false } }))}>
+              <Icon n="collapse" />
+            </button>
+          </span>
+        )}
         <button
           className="dib"
           disabled={desk.full === 'map'}
@@ -142,9 +152,20 @@ function NotesTools() {
   const t = useT()
   const desk = useStore((s) => s.desk)
   const name = t('desk.notes')
+  const first = useStore((s) => s.panes[0]?.key ?? null)
   return (
     <span className="dtw">
       {desk.search && <DeskSearch />}
+      {first !== null && !desk.search && (
+        <>
+          <button className="ib dt" title={t('pages.expandAll')} aria-label={t('pages.expandAll')} onClick={() => openAllSubs(first, '', true)}>
+            <Icon n="expand" />
+          </button>
+          <button className="ib dt" title={t('pages.collapseAll')} aria-label={t('pages.collapseAll')} onClick={() => openAllSubs(first, '', false)}>
+            <Icon n="collapse" />
+          </button>
+        </>
+      )}
       <button className="ib dt" title={desk.full === 'notes' ? t('desk.unfull') : t('desk.full', { name })} aria-label={desk.full === 'notes' ? t('desk.unfull') : t('desk.full', { name })} onClick={() => fullPane('notes')}>
         <Icon n={desk.full === 'notes' ? 'unfull' : 'full'} />
       </button>

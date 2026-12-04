@@ -74,6 +74,10 @@ export interface State {
   update: null | { version: string; notes: string }
   installing: boolean
   desk: Desk
+  /** a just-created subpage whose name is edited in place */
+  renameSub: string | null
+  /** expand/collapse every branch of the side tree */
+  treeCmd: { seq: number; open: boolean } | null
 }
 
 let state: State = {
@@ -98,6 +102,8 @@ let state: State = {
   update: null,
   installing: false,
   desk: loadDesk(),
+  renameSub: null,
+  treeCmd: null,
 }
 
 const subs = new Set<() => void>()

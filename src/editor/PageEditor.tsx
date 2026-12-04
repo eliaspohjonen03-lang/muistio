@@ -9,7 +9,7 @@ import { useStore, getState, setState, toast } from '../state/store'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
 import { open as openModal } from '../state/modals'
-import { openFrom, reloadGraph, t as tt, createPage } from '../state/actions'
+import { openFrom, reloadGraph, t as tt, createPage, updatePane } from '../state/actions'
 import { buildExtensions, type EdHooks } from './extensions'
 import { parseMarkdown, serializeMarkdown, serializeBlock, type MdMeta, type PMNode, type Resolver } from './markdown'
 import { EdCtx, register, setActive, getActive, type Entry, type EdActions } from './registry'
@@ -265,7 +265,39 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   }
 
   // ------------------------------------------------------------ editing mode
+  // Desktop: the text is always editable, like Obsidian (no separate edit mode).
+  // Phone: double-click starts editing as before.
+  const live = useStore((s) => !s.narrow)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !data) return
+    const on = live && !data.broken
+    if (on && !editor.isEditable) {
+      st.current.editing = true
+      editor.setEditable(true, false)
+    } else if (!on && st.current.editing && !editing) {
+      st.current.editing = false
+      editor.setEditable(false, false)
+    }
+    if (!on) return
+    const focus = () => {
+      setEditing(true)
+      if (entryRef.current) setActive(ctx.paneKey, entryRef.current)
+    }
+    const blur = () => {
+      setEditing(false)
+      flush()
+    }
+    editor.on('focus', focus)
+    editor.on('blur', blur)
+    return () => {
+      editor.off('focus', focus)
+      editor.off('blur', blur)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, data, live])
+
   const startEdit = (x?: number, y?: number) => {
+    if (live) return
     if (!editor || data?.broken || st.current.editing) return
     st.current.editing = true
     editor.setEditable(true)
@@ -277,6 +309,10 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
     else editor.commands.focus('end')
   }
   const endEdit = () => {
+    if (live) {
+      editor?.commands.blur()
+      return
+    }
     if (!editor || !st.current.editing) return
     st.current.editing = false
     editor.setEditable(false)
@@ -286,7 +322,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   }
 
   useEffect(() => {
-    if (!editing) return
+    if (!editing || live) return
     const onDown = (e: PointerEvent) => {
       const el = e.target as HTMLElement
       if (!el.isConnected) return
@@ -363,7 +399,11 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       insertNodes([{ type: 'embedBlock', attrs: { id: sid, label: tt('common.newSubpage') } }], true)
       await flush()
       await reloadGraph()
-      openFrom(ctx.paneIndex, sid, 'sub', true)
+      if (live) {
+        // desktop: open in place, name ready to type
+        updatePane(ctx.paneKey, (p) => ({ open: [...p.open, `${ctx.path || id}/${sid}`] }))
+        setState({ renameSub: sid })
+      } else openFrom(ctx.paneIndex, sid, 'sub', true)
     },
     fromSelection: async () => {
       if (!editor) return
@@ -393,7 +433,8 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       editor.chain().focus().deleteRange({ from, to }).insertContent({ type: 'embedBlock', attrs: { id: sid, label: title } }).run()
       await flush()
       await reloadGraph()
-      openFrom(ctx.paneIndex, sid, 'sub', true)
+      if (live) updatePane(ctx.paneKey, (p) => ({ open: [...p.open, `${ctx.path || id}/${sid}`] }))
+      else openFrom(ctx.paneIndex, sid, 'sub', true)
     },
     media: async (kind) => {
       if (!editor) return
@@ -482,7 +523,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   return (
     <EdCtx.Provider value={value}>
       <div
-        className={'ed' + (editing ? ' editing' : '') + (nested ? ' nested' : '')}
+        className={'ed' + (editing ? ' editing' : '') + (nested ? ' nested' : '') + (live ? ' live' : '')}
         ref={rootRef}
         data-page={id}
         onDoubleClick={(e) => {

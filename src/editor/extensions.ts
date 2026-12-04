@@ -250,7 +250,7 @@ export const WikiLink = Node.create<{ hooks: () => EdHooks | null }>({
       v.el.addEventListener('click', (e) => {
         e.preventDefault()
         const ed = this.editor
-        if (ed.isEditable && !(e.ctrlKey || e.metaKey)) return
+        if (ed.isEditable && getState().narrow && !(e.ctrlKey || e.metaKey)) return
         e.stopPropagation()
         const n = ed.state.doc.nodeAt(typeof getPos === 'function' ? getPos() ?? 0 : 0)
         const id = n?.attrs.id as string | null
@@ -301,7 +301,7 @@ export const InlineEmbed = Node.create<{ hooks: () => EdHooks | null }>({
       v.el.addEventListener('click', (e) => {
         e.preventDefault()
         const ed = this.editor
-        if (ed.isEditable && !(e.ctrlKey || e.metaKey)) return
+        if (ed.isEditable && getState().narrow && !(e.ctrlKey || e.metaKey)) return
         e.stopPropagation()
         const n = ed.state.doc.nodeAt(typeof getPos === 'function' ? getPos() ?? 0 : 0)
         const id = n?.attrs.id as string | null
@@ -343,7 +343,7 @@ export const Tag = Node.create<{ hooks: () => EdHooks | null }>({
       el.textContent = '#' + node.attrs.name
       el.addEventListener('click', (e) => {
         e.preventDefault()
-        if (this.editor.isEditable && !(e.ctrlKey || e.metaKey)) return
+        if (this.editor.isEditable && getState().narrow && !(e.ctrlKey || e.metaKey)) return
         e.stopPropagation()
         this.options.hooks()?.onNavigate('tag', node.attrs.name, el, null)
       })
@@ -496,7 +496,9 @@ export function buildExtensions(hooks: () => EdHooks | null, placeholder: () => 
     StarterKit.configure({
       orderedList: false,
       underline: false,
-      trailingNode: false,
+      // desktop editing: an empty paragraph after a final image or subpage, so writing can go on below it
+      // (empty paragraphs are not written to the file)
+      trailingNode: {},
       link: { openOnClick: false, autolink: false, linkOnPaste: true, HTMLAttributes: { class: 'web', rel: 'noopener noreferrer', target: '_blank' } },
       heading: { levels: [1, 2, 3, 4, 5, 6] },
     }),

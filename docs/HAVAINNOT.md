@@ -8,6 +8,18 @@ kokonäytöllä, sivuvalikko kapenee kuvakkeiksi ja kartan valintaruudut ovat
 ponnahdusvalikossa; viittaus avaa sivun kartan päälle, kartan sivu avautuu
 muistiinpanoihin. Kesken: e2e-testit käyttävät vielä vanhaa välilehtipalkkia.
 
+Havainnot 7–13 on tehty kokeiluversioon (vain tietokone):
+- 7: puun otsikossa ja muistiinpanoruudun palkissa "avaa kaikki / sulje kaikki";
+  yksittäinen haara: rivin valikosta tai Shift-klikkaus nuolesta.
+- 8: teksti on aina muokattavissa, linkki/upotus/tunniste avautuu klikkaamalla.
+  Sivun loppuun (kuvan tai alaosioiden alle) jää aina kirjoitusrivi.
+- 9: kursori näkyy sisäkkäisissä alaosioissa.
+- 10: tallennus myös ikkunaa suljettaessa ja sovelluksen siirtyessä taustalle.
+- 11: raahaus oli jo olemassa; nyt teksti ei maalaudu raahatessa ja pitkä puu
+  vierii reunoilla.
+- 12–13: "+ Alaosio" ja alaosion rivin "+" luovat alaosion paikalleen, nimi
+  kirjoitetaan rivillä (Enter → tekstiin), tuplaklikkaus nimeää uudelleen.
+
 ## Avoimet
 
 ### 1. Valitun välilehden hehku leikkautuu (tumma teema, Windows)

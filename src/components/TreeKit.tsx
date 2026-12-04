@@ -94,6 +94,13 @@ export function startRowDrag(e: React.PointerEvent, id: string, fromParent: stri
     }
     ghost!.style.left = ev.clientX + 12 + 'px'
     ghost!.style.top = ev.clientY + 8 + 'px'
+    // near the top or bottom edge of the list: scroll it
+    const sc = row.closest<HTMLElement>('.dtree, .side, .view')
+    if (sc) {
+      const r = sc.getBoundingClientRect()
+      if (ev.clientY < r.top + 36) sc.scrollTop -= 14
+      else if (ev.clientY > r.bottom - 36) sc.scrollTop += 14
+    }
     const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
     const gap = el?.closest<HTMLElement>('[data-gp]')
     const tr = el?.closest<HTMLElement>('[data-tree]')
@@ -157,7 +164,7 @@ export interface MenuState {
 }
 
 /** Row menu: open, open beside, rename, new subpage, move, delete. */
-export function RowMenu({ m, onClose }: { m: MenuState; onClose: () => void }) {
+export function RowMenu({ m, onClose, extra = [] }: { m: MenuState; onClose: () => void; extra?: { label: string; run: () => void }[] }) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ left: m.x, top: m.y })
@@ -188,6 +195,11 @@ export function RowMenu({ m, onClose }: { m: MenuState; onClose: () => void }) {
   const g = () => new G(getState().graph, getState().theme)
   return (
     <div className="ctxmenu" role="menu" ref={ref} style={pos} aria-label={t('tree.menu')}>
+      {extra.map((x) => (
+        <button key={x.label} role="menuitem" onClick={run(x.run)}>
+          {x.label}
+        </button>
+      ))}
       <button role="menuitem" onClick={run(() => openOnly(m.id))}>
         {t('common.open')}
       </button>

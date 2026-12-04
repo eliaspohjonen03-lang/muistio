@@ -30,6 +30,19 @@ export function SideTree({ bare = false }: { bare?: boolean }) {
   const openIds = new Set(panes.map((p) => p.id))
   const [manual, setManual] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const treeCmd = useStore((s) => s.treeCmd)
+  /** every path with subpages, at `path` and below (all of them for '') */
+  const branch = (path: string) => flatten(g, () => true).filter((r) => r.kids > 0 && (!path || r.path === path || r.path.startsWith(path + '/')))
+  const setBranch = (path: string, open: boolean) =>
+    setManual((m) => {
+      const n = { ...m }
+      for (const r of branch(path)) n[r.path] = open
+      return n
+    })
+  useEffect(() => {
+    if (treeCmd) setBranch('', treeCmd.open)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [treeCmd])
   // branches of open pages are expanded
   const auto = new Set<string>()
   for (const p of panes) {
@@ -100,9 +113,11 @@ export function SideTree({ bare = false }: { bare?: boolean }) {
           tabIndex={-1}
           aria-label={t('pages.toggle')}
           style={{ visibility: r.kids ? 'visible' : 'hidden' }}
+          title={t('pages.toggle') + ' · Shift: ' + t('pages.expandBranch').toLowerCase()}
           onClick={(e) => {
             e.stopPropagation()
-            setManual((m) => ({ ...m, [r.path]: !r.exp }))
+            if (e.shiftKey || e.altKey) setBranch(r.path, !r.exp)
+            else setManual((m) => ({ ...m, [r.path]: !r.exp }))
           }}
         >
           {r.exp ? '▾' : '▸'}
@@ -124,7 +139,20 @@ export function SideTree({ bare = false }: { bare?: boolean }) {
       <div role="tree" aria-label={t('pages.sideTree')}>
         {out}
       </div>
-      {menu && <RowMenu m={menu} onClose={() => setMenu(null)} />}
+      {menu && (
+        <RowMenu
+          m={menu}
+          onClose={() => setMenu(null)}
+          extra={(() => {
+            const r = rows.find((x) => x.id === menu.id && x.parent === menu.parent)
+            if (!r || !r.kids) return []
+            return [
+              { label: t('pages.expandBranch'), run: () => setBranch(r.path, true) },
+              { label: t('pages.collapseBranch'), run: () => setBranch(r.path, false) },
+            ]
+          })()}
+        />
+      )}
     </nav>
   )
 }
