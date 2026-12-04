@@ -256,3 +256,8 @@ Iso muutos tietokoneen käyttöliittymään.
 - Avoinna: tarkoittaako "toinenkin parent" toisen vanhemman näyttämistä
   ulkopuolisena pallona, vai haaran sivujen näyttämistä haarassa, vaikka
   niiden ensisijainen vanhempi olisi muualla (vai molempia).
+
+### Myöhemmin: Mac-versio
+- Ei tehdä vielä. Toteutus: macOS-käännös julkaisuun (universal .dmg,
+  päivitykset mukana). Allekirjoittamaton → ensimmäinen avaus sallitaan
+  Järjestelmäasetuksista. Ei testattu Macilla.
