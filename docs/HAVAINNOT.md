@@ -36,8 +36,12 @@ Speksattavana (ei vielä toteutettu):
   (tämä toimii jo kokeiluversiossa).
 - Ensimmäisellä käyttökerralla sekä Hierarkia että Verkko on valittuna
   (nyt oletus on vain Hierarkia, peritty vanhasta kartan tilasta).
-- Avoinna: millä valinnat avataan, ja näkyykö kokoon taitettuna yhteenveto
-  valinnoista (ks. keskustelu).
+- Avataan pienellä nuolella (▸/▾) Kartta-rivillä kytkimen vieressä;
+  Kartta-tekstin klikkaus näyttää/piilottaa kartan kuten ennenkin.
+- Kokoon taitettuna Kartta-rivin alla näkyy pienellä harmaalla nykyinen
+  valinta, esim. "Hierarkia + Verkko".
+- Avattuna valinnat pysyvät auki, kunnes ne suljetaan tai sovellus
+  käynnistetään uudelleen (eivät sulkeudu valinnan jälkeen).
 
 ## Avoimet
 
