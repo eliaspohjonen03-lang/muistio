@@ -114,3 +114,41 @@ Iso muutos tietokoneen käyttöliittymään.
 - Kun Hierarkia ja Verkko ovat kumpikin pois: kaikki sivut näkyvät
   kartalla ilman yhteysviivoja.
 - Kännykällä nykyinen toteutus säilyy.
+
+### 7. Kaikkien haarojen avaus/sulku
+- "Avaa kaikki / sulje kaikki" ja "avaa/sulje tämä haara" sekä sivupalkin
+  puuhun että muistiinpanosivulle (alaosiot).
+
+### 8. Muokkaus ilman erillistä muokkaustilaa (kuten Obsidian)
+- Nyt teksti on lukutilassa ja muokkaus alkaa tuplaklikkauksella.
+  Toive: teksti on aina suoraan muokattavissa.
+- Kuvan (ja muun liitteen) alle pitää pystyä jatkamaan kirjoittamista
+  suoraan – eri asiat eivät saa olla erillisiä "osioita".
+- Jos sivun lopussa on alaosioita, niiden alle pitää pystyä kirjoittamaan
+  tekstiä suoraan.
+
+### 9. Kursori näkyviin alaosiota muokatessa
+- Alaosion tekstiä muokatessa kursori ei näy.
+
+### 10. Tallennus – varmistus
+- Kysymys: tallentuuko automaattisesti md-tiedostoihin?
+- Nykytila: kyllä, puolen sekunnin päästä viimeisestä muutoksesta sekä
+  muokkauksen päättyessä. Aukko: ikkunan sulkeminen ei odota kesken olevaa
+  tallennusta → viimeisen puolen sekunnin muutokset voivat jäädä
+  tallentumatta. Korjataan: tallennus ennen ikkunan sulkemista.
+
+### 11. Sivupalkin puussa raahaus
+- Osioiden järjestyksen muutos ja siirto toisen sivun alle raahaamalla.
+- Nykytila: koodissa on raahaus (rivien väliin = järjestys, rivin päälle =
+  alle). Tarkistettava toimiiko Windowsilla ja uudessa sivupalkissa, ja
+  tehtävä siitä huomattavampi.
+
+### 12. Alaosiot luodaan ja muokataan samassa näkymässä
+- Nyt "+ Alaosio" avaa uuden sivun viereen/uuteen ruutuun.
+- Toive: alaosio luodaan paikalleen pääsivulle, sen nimi ja teksti
+  muokataan siinä, sisäkkäin useaan tasoon (alaosion alaosio jne.)
+  ilman että poistutaan sivulta. Sama näkymä kuin lukiessa.
+
+### 13. Alaosion alaosio muistiinpanosivulla
+- Alaosiolle pitää voida luoda alaosio suoraan sivulla ilman siirtymistä
+  (osa kohtaa 12).
