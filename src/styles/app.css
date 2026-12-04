@@ -476,3 +476,16 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .sr, .row { user-select: none; -webkit-user-select: none; }
 .crash { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; color: var(--ink); }
 .crash code { font-size: 12px; opacity: .75; white-space: pre-wrap; word-break: break-word; }
+/* an outer editor's hidden selection must not hide a subpage editor's caret or highlight */
+.ProseMirror-hideselection .ProseMirror:not(.ProseMirror-hideselection) *::selection { background: color-mix(in srgb, var(--link) 35%, transparent); }
+/* map checkboxes folded: an arrow on the Kartta row, the choice as a grey line under it */
+.dni .dexp { width: 26px; flex: none; }
+.dni .dexp .icon { width: 15px; height: 15px; }
+.dsum { display: block; border: 0; background: none; padding: 0 0 6px 40px; margin: -2px 0 0; font: inherit; font-size: 13px; color: var(--mut); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dsum:hover { color: var(--ink); }
+:root[data-theme='light'] .dsum { font-size: 15px; }
+/* map limited to one branch: "Rajattu: X ×" */
+.mscope { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--card, var(--bg)); border: 1px solid var(--line); color: var(--ink); font-size: 14px; max-width: 260px; }
+.mscope .mst { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mscope button { border: 0; background: none; color: var(--mut); font-size: 18px; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; flex: none; }
+.mscope button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }

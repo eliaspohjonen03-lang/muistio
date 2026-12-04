@@ -10,6 +10,7 @@ import { api, reveal, isTauri, type PageData } from '../api'
 import { PageEditor } from '../editor/PageEditor'
 import { SubRow } from '../editor/nodeviews'
 import { Toolbar } from '../editor/Toolbar'
+import { setDesk, reveal as showPane } from '../state/desk'
 import { EdCtx, flushPage, getActive, type Entry } from '../editor/registry'
 
 const PANE_MIN = 380
@@ -145,10 +146,22 @@ export function SideTree({ bare = false }: { bare?: boolean }) {
           onClose={() => setMenu(null)}
           extra={(() => {
             const r = rows.find((x) => x.id === menu.id && x.parent === menu.parent)
-            if (!r || !r.kids) return []
+            const scope = getState().narrow
+              ? []
+              : [
+                  {
+                    label: t('map.scopeHere'),
+                    run: () => {
+                      setDesk({ scope: menu.id })
+                      showPane('map')
+                    },
+                  },
+                ]
+            if (!r || !r.kids) return scope
             return [
               { label: t('pages.expandBranch'), run: () => setBranch(r.path, true) },
               { label: t('pages.collapseBranch'), run: () => setBranch(r.path, false) },
+              ...scope,
             ]
           })()}
         />

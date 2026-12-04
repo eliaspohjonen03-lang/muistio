@@ -11,7 +11,7 @@
   },
   "crash": { "title": "This view crashed {area}", "retry": "Try again" },
   "desk": {
-    "home": "Home", "homeHint": "Notes and map side by side", "map": "Map", "notes": "Notes", "search": "Search",
+    "noLines": "No connections", "home": "Home", "homeHint": "Notes and map side by side", "map": "Map", "notes": "Notes", "search": "Search",
     "settings": "Settings", "hier": "Hierarchy", "net": "Network", "own": "Own layout", "full": "Full screen: {name}",
     "unfull": "Back to split view", "close": "Close: {name}", "toggle": "Show or hide: {name}", "hideTree": "Hide tree",
     "showTree": "Show tree", "split": "Drag to resize", "layers": "Map view", "searchHelp": "Search syntax",
@@ -182,6 +182,7 @@
     "removedHere": "Page removed from this place"
   },
   "map": {
+    "scoped": "Only: {name}", "unscope": "Show the whole map", "scopeHere": "Show only this branch on the map", 
     "modes": "Map mode",
     "tree": "Hierarchy",
     "both": "Both",

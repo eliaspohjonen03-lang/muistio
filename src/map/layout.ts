@@ -272,7 +272,21 @@ export function network(g: G, ids: string[]): { pos: Pos; isolated: Set<string> 
 export function placeNew(g: G, pos: Pos, ids: string[]) {
   const out: Pos = { ...pos }
   let changed = false
-  for (const id of ids) {
+  // parents before their subpages, so a new subpage lands beside its new parent
+  const depth = (id: string) => {
+    let d = 0
+    for (let x: string | null | undefined = id, n = 0; x && n < 50; n++) {
+      x = g.primary(x) ?? g.parents(x)[0]
+      if (x) d++
+    }
+    return d
+  }
+  const todo = ids.filter((id) => !out[id])
+  if (todo.length > 1) {
+    const dm = new Map(todo.map((id) => [id, depth(id)]))
+    todo.sort((a, b) => dm.get(a)! - dm.get(b)!)
+  }
+  for (const id of todo) {
     if (out[id]) continue
     const par = g.primary(id) ?? g.parents(id)[0]
     const base = par && out[par] ? out[par] : [0, 0]
@@ -291,4 +305,106 @@ export function placeNew(g: G, pos: Pos, ids: string[]) {
     changed = true
   }
   return changed ? out : pos
+}
+
+/** Pages of one branch: the root and everything under it through any parent,
+ *  each page placed under the parent nearest to the root. `outside` = pages
+ *  outside the branch that link to or from it. */
+export interface Scope {
+  root: string
+  depth: Map<string, number>
+  parent: Map<string, string>
+  kids: Map<string, string[]>
+  outside: Set<string>
+}
+
+export function branchScope(g: G, root: string, back: Map<string, string[]>, withLinks: boolean, limit = 5000): Scope {
+  const depth = new Map<string, number>([[root, 0]])
+  const parent = new Map<string, string>()
+  const kids = new Map<string, string[]>()
+  let front = [root]
+  while (front.length && depth.size < limit) {
+    const nx: string[] = []
+    for (const id of front) {
+      const ks: string[] = []
+      for (const k of g.kids(id)) {
+        if (depth.has(k)) continue
+        depth.set(k, depth.get(id)! + 1)
+        parent.set(k, id)
+        ks.push(k)
+        nx.push(k)
+      }
+      kids.set(id, ks)
+    }
+    front = nx
+  }
+  const outside = new Set<string>()
+  if (withLinks)
+    for (const id of depth.keys())
+      for (const x of [...g.links(id), ...(back.get(id) ?? [])]) if (!depth.has(x) && g.has(x)) outside.add(x)
+  return { root, depth, parent, kids, outside }
+}
+
+/** Radial layout of a branch: its root in the middle, linked outside pages on a ring around it. */
+export function branchRadial(g: G, s: Scope, back: Map<string, string[]>): Pos {
+  const pos: Pos = { [s.root]: [0, 0] }
+  const leaves = new Map<string, number>()
+  const count = (id: string): number => {
+    const ks = s.kids.get(id) ?? []
+    const n = ks.length ? ks.reduce((a, k) => a + count(k), 0) : 1
+    leaves.set(id, n)
+    return n
+  }
+  count(s.root)
+  let maxD = 0
+  const walk = (id: string, a0: number, a1: number, depth: number) => {
+    if (depth > 0) {
+      const cap = 2 * Math.acos(depth / (depth + 1))
+      if (a1 - a0 > cap) {
+        const m = (a0 + a1) / 2
+        a0 = m - cap / 2
+        a1 = m + cap / 2
+      }
+    }
+    const ks = s.kids.get(id) ?? []
+    const tot = ks.reduce((a, k) => a + (leaves.get(k) ?? 1), 0)
+    let a = a0
+    for (const k of ks) {
+      const span = ((a1 - a0) * (leaves.get(k) ?? 1)) / Math.max(1, tot)
+      const mid = a + span / 2
+      const r = (depth + 1) * RING
+      pos[k] = [Math.cos(mid) * r, Math.sin(mid) * r]
+      maxD = Math.max(maxD, depth + 1)
+      walk(k, a, a + span, depth + 1)
+      a += span
+    }
+  }
+  walk(s.root, -Math.PI / 2, (3 * Math.PI) / 2, 0)
+  // outside pages: on a ring beyond the branch, towards the pages they connect to
+  const out = [...s.outside]
+  if (out.length) {
+    const R = (maxD + 1.2) * RING
+    const want = out.map((x, i) => {
+      let sx = 0
+      let sy = 0
+      for (const y of [...g.links(x), ...(back.get(x) ?? [])]) {
+        const p = s.depth.has(y) ? pos[y] : null
+        if (p && (p[0] || p[1])) {
+          const l = Math.hypot(p[0], p[1])
+          sx += p[0] / l
+          sy += p[1] / l
+        }
+      }
+      return sx || sy ? Math.atan2(sy, sx) : -Math.PI / 2 + (i / out.length) * Math.PI * 2
+    })
+    const idx = out.map((_, i) => i).sort((a, b) => want[a] - want[b])
+    const gap = Math.min((Math.PI * 2) / out.length, 130 / R)
+    const ang: number[] = []
+    for (const i of idx) {
+      const prev = ang.length ? ang[ang.length - 1] : -Infinity
+      ang.push(Math.max(want[i], prev + gap))
+    }
+    idx.forEach((i, j) => (pos[out[i]] = [Math.cos(ang[j]) * R, Math.sin(ang[j]) * R]))
+  }
+  return pos
 }

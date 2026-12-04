@@ -26,15 +26,17 @@ export interface Desk {
   split: number
   treeHidden: boolean
   search: boolean
-  /** map checkboxes; null = not chosen yet, derived from settings.mapMode */
+  /** map checkboxes; null = not chosen yet (first run: hierarchy and network on) */
   hier: boolean | null
   net: boolean | null
   own: boolean | null
+  /** the map shows only this page's branch (null = everything) */
+  scope: string | null
 }
 
 export const DESK_KEY = 'mb.desk'
 function loadDesk(): Desk {
-  const d: Desk = { notes: true, map: true, full: null, split: 0.5, treeHidden: false, search: false, hier: null, net: null, own: null }
+  const d: Desk = { notes: true, map: true, full: null, split: 0.5, treeHidden: false, search: false, hier: null, net: null, own: null, scope: null }
   try {
     const raw = JSON.parse(localStorage.getItem(DESK_KEY) || '{}')
     Object.assign(d, raw, { search: false })

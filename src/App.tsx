@@ -105,6 +105,25 @@ export function App() {
     seenKey.current = firstKey
   }, [firstKey, narrow])
 
+  // Touchpad pinch is switched on for the window so the map gets it (as a
+  // ctrl+wheel event); everywhere else pinch and the zoom keys do nothing,
+  // so the app itself never zooms.
+  useEffect(() => {
+    if (!isTauri) return
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey && !(e.target as HTMLElement).closest?.('canvas')) e.preventDefault()
+    }
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault()
+    }
+    addEventListener('wheel', wheel, { passive: false })
+    addEventListener('keydown', key, true)
+    return () => {
+      removeEventListener('wheel', wheel)
+      removeEventListener('keydown', key, true)
+    }
+  }, [])
+
   // Pending edits are saved before the window closes or goes to the background.
   useEffect(() => {
     const save = () => import('./editor/registry').then((m) => m.flushAll()).catch(() => {})

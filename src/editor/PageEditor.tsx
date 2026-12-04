@@ -2,7 +2,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
-import { TextSelection } from '@tiptap/pm/state'
+import { Selection } from '@tiptap/pm/state'
 import { Slice, Fragment } from '@tiptap/pm/model'
 import { api, blobToBase64, type PageData } from '../api'
 import { useStore, getState, setState, toast } from '../state/store'
@@ -12,7 +12,7 @@ import { open as openModal } from '../state/modals'
 import { openFrom, reloadGraph, t as tt, createPage, updatePane } from '../state/actions'
 import { buildExtensions, type EdHooks } from './extensions'
 import { parseMarkdown, serializeMarkdown, serializeBlock, type MdMeta, type PMNode, type Resolver } from './markdown'
-import { EdCtx, register, setActive, getActive, type Entry, type EdActions } from './registry'
+import { EdCtx, register, setActive, getActive, touch, type Entry, type EdActions } from './registry'
 
 export function resolver(): Resolver {
   const s = getState()
@@ -148,12 +148,15 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
     tr.setMeta('addToHistory', false).setMeta('preventUpdate', true)
     const sel = editor.state.selection.from
     editor.view.dispatch(tr)
-    if (editor.isEditable) {
-      try {
-        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(Math.min(sel, editor.state.doc.content.size)))).setMeta('addToHistory', false))
-      } catch {
-        /* selection is a convenience only */
-      }
+    // Keep the selection in text. A selected subpage block would hide the
+    // selection (and caret) of every subpage editor inside this one.
+    try {
+      const d2 = editor.state.doc
+      const $p = d2.resolve(Math.min(sel, d2.content.size))
+      const ts = Selection.findFrom($p, 1, true) ?? Selection.findFrom($p, -1, true)
+      if (ts) editor.view.dispatch(editor.state.tr.setSelection(ts).setMeta('addToHistory', false))
+    } catch {
+      /* selection is a convenience only */
     }
     const canon: (string | null)[] = []
     for (const b of (editor.getJSON().content ?? []) as PMNode[]) if (typeof b.attrs?.mdi === 'number') canon[b.attrs.mdi] = serializeBlock(b, R)
@@ -274,9 +277,11 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
     if (on && !editor.isEditable) {
       st.current.editing = true
       editor.setEditable(true, false)
+      touch()
     } else if (!on && st.current.editing && !editing) {
       st.current.editing = false
       editor.setEditable(false, false)
+      touch()
     }
     if (!on) return
     const focus = () => {
@@ -506,7 +511,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   // registry entry (for flushAll and the pane toolbar)
   useEffect(() => {
     if (!editor) return
-    const e: Entry = { id, paneKey: ctx.paneKey, editor, flush, actions }
+    const e: Entry = { id, paneKey: ctx.paneKey, editor, flush, actions, nested: !!nested }
     entryRef.current = e
     onReady?.(e)
     return register(e)

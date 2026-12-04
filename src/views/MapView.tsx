@@ -6,8 +6,8 @@ import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
 import { api } from '../api'
 import { openOnly, setSettings, createFromDialog, newPageDialog } from '../state/actions'
-import { radial, network, placeNew, primaryKids, type Pos } from '../map/layout'
-import { mapFlags, fullPane, closeDeskPane } from '../state/desk'
+import { radial, network, placeNew, primaryKids, branchScope, branchRadial, type Pos } from '../map/layout'
+import { mapFlags, fullPane, closeDeskPane, setDesk } from '../state/desk'
 import { Icon } from '../components/Icon'
 
 type Mode = 'tree' | 'both' | 'net' | 'free'
@@ -81,8 +81,13 @@ export default function MapView() {
     return m
   }, [g, all])
 
+  // desktop: the map can be limited to one branch
+  const scopeId = flags && desk.scope && g.has(desk.scope) ? desk.scope : null
+  const scope = useMemo(() => (scopeId ? branchScope(g, scopeId, back, show.refs) : null), [g, scopeId, back, show.refs])
+
   // ------------------------------------------------------------ visible pages (large vaults)
   const visible = useMemo(() => {
+    if (scope) return new Set([...scope.depth.keys(), ...scope.outside])
     if (!large) return new Set(all)
     const v = new Set<string>()
     for (const tp of g.top()) {
@@ -110,12 +115,12 @@ export default function MapView() {
       }
     }
     return v
-  }, [large, all, g, expanded, sel, back])
+  }, [large, all, g, expanded, sel, back, scope])
 
   // hidden descendants per visible page (cluster bubbles)
   const clusters = useMemo(() => {
     const m = new Map<string, number>()
-    if (!large) return m
+    if (!large || scope) return m
     for (const id of visible) {
       let n = 0
       const st = primaryKids(g, id).filter((k) => !visible.has(k))
@@ -130,7 +135,7 @@ export default function MapView() {
       if (n) m.set(id, n)
     }
     return m
-  }, [large, visible, g])
+  }, [large, visible, g, scope])
 
   // ------------------------------------------------------------ layout
   useEffect(() => {
@@ -147,6 +152,10 @@ export default function MapView() {
 
   const layout = useMemo(() => {
     const ids = [...visible]
+    if (scope && mode !== 'free') {
+      if (mode === 'net') return { pos: network(g, ids).pos, iso: scope.outside }
+      return { pos: branchRadial(g, scope, back), iso: scope.outside }
+    }
     if (mode === 'free') {
       const base = cache.tree?.vault === vault ? cache.tree.pos : radial(g)
       const p: Pos = {}
@@ -154,11 +163,15 @@ export default function MapView() {
         const v = freePos?.[id] ?? base[id]
         if (v) p[id] = v
       }
-      return { pos: placeNew(g, p, ids), iso: new Set<string>() }
+      return { pos: placeNew(g, p, ids), iso: scope ? scope.outside : new Set<string>() }
     }
     const key: Mode = mode === 'both' ? 'tree' : mode
     const c = cache[key]
-    if (c && c.vault === vault && !large) {
+    // Reuse the old positions only when a few pages are new. If the layout was
+    // made before the pages had loaded (e.g. right after opening a folder),
+    // nearly everything would be "new" and pile up around the centre.
+    const missing = c ? ids.reduce((n, id) => n + (c.pos[id] ? 0 : 1), 0) : 0
+    if (c && c.vault === vault && !large && Object.keys(c.pos).length > 0 && missing <= Math.max(3, ids.length / 10)) {
       // keep old positions; new pages beside their parent
       const keep: Pos = {}
       for (const id of ids) if (c.pos[id]) keep[id] = c.pos[id]
@@ -170,7 +183,7 @@ export default function MapView() {
     cache[key] = { vault, pos: r.pos, iso: r.isolated }
     return { pos: r.pos, iso: r.isolated }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, g, visible, vault, freePos, layoutVer, large])
+  }, [mode, g, visible, vault, freePos, layoutVer, large, scope, back])
 
   const pos = layout.pos
 
@@ -223,7 +236,7 @@ export default function MapView() {
 
   const fitted = useRef('')
   useEffect(() => {
-    const k = mode + vault
+    const k = mode + vault + (scopeId ?? '')
     if (fitted.current !== k && Object.keys(pos).length) {
       fitted.current = k
       fit()
@@ -286,8 +299,11 @@ export default function MapView() {
     const glow = dark && ids.length < 2500
 
     // hierarchy lines (primary): solid, branch colour, thicker near the root
+    // in a branch, depths count from the branch and each page hangs under its parent nearest the branch root
+    const dep = (id: string) => (scope ? (scope.depth.get(id) ?? 3) : g.depth(id))
+    const parOf = (id: string) => (scope ? scope.parent.get(id) ?? null : g.primary(id))
     if (tree) {
-      if (mode !== 'free') {
+      if (mode !== 'free' && !scope) {
         for (const tp of g.top()) {
           if (!pos[tp]) continue
           const a = S(ROOT)
@@ -303,12 +319,12 @@ export default function MapView() {
         }
       }
       for (const id of ids) {
-        const par = g.primary(id)
+        const par = parOf(id)
         if (!par || !pos[par] || !visible.has(par)) continue
         const a = S(par)
         const b = S(id)
         if (!onScreen(a, 2000) && !onScreen(b, 2000)) continue
-        const d = g.depth(id)
+        const d = dep(id)
         const hi = pathEdges.has(par + '>' + id)
         ctx.globalAlpha = focus && !hi ? 0.15 : 0.85
         ctx.strokeStyle = g.color(id)
@@ -326,7 +342,8 @@ export default function MapView() {
       ctx.setLineDash([2, 5])
       ctx.lineCap = 'round'
       for (const id of ids) {
-        const prim = g.primary(id)
+        if (scope && !scope.depth.has(id)) continue
+        const prim = parOf(id)
         for (const p of g.parents(id)) {
           if (p === prim || !pos[p] || !visible.has(p)) continue
           const a = S(p)
@@ -395,7 +412,7 @@ export default function MapView() {
       ctx.setLineDash([])
     }
     // root
-    if ((mode === 'tree' || mode === 'both') && show.tree) {
+    if ((mode === 'tree' || mode === 'both') && show.tree && !scope) {
       const r = S(ROOT)
       ctx.globalAlpha = 0.9
       ctx.fillStyle = ink
@@ -414,10 +431,10 @@ export default function MapView() {
     for (const id of ids) {
       const p = S(id)
       if (!onScreen(p)) continue
-      const d = g.depth(id)
+      const d = dep(id)
       const isFocus = id === focus
       const isRel = related.has(id)
-      const dim = (dimOthers && !isRel) || (mode === 'net' && layout.iso.has(id))
+      const dim = (dimOthers && !isRel) || ((mode === 'net' || !!scope) && layout.iso.has(id))
       const r = (d === 0 ? 9 : d === 1 ? 7 : 5) * sc * (isFocus ? 1.35 : 1)
       const col = g.color(id)
       ctx.globalAlpha = dim ? 0.25 : 1
@@ -758,6 +775,15 @@ export default function MapView() {
                   </button>
                 </div>
               )}
+              {scopeId && (
+                <span className="mscope">
+                  <span className="dot" style={{ background: g.color(scopeId) }} />
+                  <span className="mst">{t('map.scoped', { name: g.title(scopeId) })}</span>
+                  <button aria-label={t('map.unscope')} title={t('map.unscope')} onClick={() => setDesk({ scope: null })}>
+                    ×
+                  </button>
+                </span>
+              )}
               {!narrow && (
                 <button className="btn mapnew" onClick={() => newPageDialog('map')}>
                   {t('map.newPage')}
@@ -838,6 +864,11 @@ export default function MapView() {
               <button className="btn ghost" onClick={() => setState({ query: `near:"${g.title(sel)}"~2`, view: 'search' })}>
                 {t('map.near')}
               </button>
+              {flags && sel !== scopeId && (
+                <button className="btn ghost" onClick={() => setDesk({ scope: sel })}>
+                  {t('map.scopeHere')}
+                </button>
+              )}
             </div>
           </div>
         )}

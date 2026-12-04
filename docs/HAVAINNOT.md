@@ -27,7 +27,33 @@ Korjattu kokeiluversiossa:
 - 15: hierarkiakartassa yksi iso haara sinkoili koko kartan ympäri. Alasivut
   saavat nyt levitä vain vanhempansa eteen, joten haara kasvaa ulospäin.
 
-Speksattavana (ei vielä toteutettu):
+Tehty kokeiluversioon (kierros 3):
+- 16: kartan valinnat taitettu kokoon (nuoli Kartta-rivillä, alla harmaa
+  yhteenveto), aina kokoon taitettuna käynnistyessä, valinnat muistetaan,
+  ensimmäisellä kerralla Hierarkia + Verkko.
+- 17: syy: pääsivun editorin valinta jäi sisällön latauksen jälkeen
+  alaosion kohdalle (koko alaosio valittuna), mikä piilotti kaikkien
+  alaosioiden kursorin ja maalauksen. Valinta jää nyt aina tekstiin, ja
+  tyylisääntö pitää alaosion korostuksen näkyvissä. Lisäksi muokkausnapisto
+  näkyy tietokoneella heti, joten teksti ei enää hyppää alas ensimmäisellä
+  klikkauksella.
+- 18: syy: kun kansio avattiin sovelluksessa (esim. esimerkkikansio), kartta
+  laski asettelun ennen kuin sivut olivat latautuneet ja muisti tyhjän
+  asettelun; sen jälkeen kaikki sivut sijoitettiin "uusina" keskipisteen
+  ympärille ja pinoon vaakariviin. Nyt vanhaa asettelua käytetään vain, jos
+  siitä puuttuu enintään muutama sivu, ja uudet sivut sijoitetaan vanhempi
+  ensin.
+- 19: kartan rajaus haaraan (vastaus B): puun rivivalikko tai kartan
+  sivukortti "Rajaa kartta tähän haaraan"; haaran juuri keskellä, alla kaikki
+  sen alasivut minkä tahansa vanhemman kautta; haaran ulkopuoliset
+  viittaussivut himmeinä kehällä (vain kun Verkko on valittu); kartan
+  yläreunassa "Rajattu: X ×"; rajaus muistetaan.
+- 20: kosketuslevyn nipistys kartalla: Tauri sammutti nipistyksen WebView'ssa
+  kokonaan, joten kartta ei saanut tapahtumaa. Nipistys kytketty päälle
+  ikkunalle; muualla kuin kartalla nipistys ja Ctrl+rulla/zoomausnäppäimet
+  estetään, ettei koko sovellus suurene. Ei testattavissa ilman Windowsia.
+
+Speksauksen muistiinpanot (toteutettu yllä):
 
 ### 16. Kartan valintaruudut sivupaneelissa kokoon taitettaviksi
 - Hierarkia / Verkko / Oma asettelu -valinnat taitetaan kokoon (collapsed).

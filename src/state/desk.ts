@@ -57,12 +57,9 @@ export function reveal(p: DPane) {
 }
 
 /** The map checkboxes; before the first choice they follow the old map mode. */
-export function mapFlags(d: Desk, st: S | null) {
-  if (d.hier !== null && d.net !== null && d.own !== null) return { hier: d.hier, net: d.net, own: d.own }
-  const m = st?.mapMode ?? 'tree'
-  const l = st?.mapLines ?? { h: true, s: true, l: true }
-  if (m === 'free') return { hier: l.h, net: l.l, own: true }
-  return { hier: m !== 'net', net: m === 'net' || m === 'both', own: false }
+export function mapFlags(d: Desk, _st?: S | null) {
+  // first run: hierarchy and network both on
+  return { hier: d.hier ?? true, net: d.net ?? true, own: d.own ?? false }
 }
 
 export function setMapFlag(k: 'hier' | 'net' | 'own', v: boolean) {

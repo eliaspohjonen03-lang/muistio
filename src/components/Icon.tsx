@@ -13,6 +13,7 @@ const P: Record<string, string> = {
   collapse: 'M5 14.5l5-4 5 4M5 9.5l5-4 5 4',
   left: 'M12 4 6 10l6 6',
   right: 'm8 4 6 6-6 6',
+  down: 'm4 8 6 6 6-6',
 }
 const C: Record<string, [number, number, number][]> = {
   map: [

@@ -31,15 +31,33 @@ function MapChecks() {
   )
 }
 
+/** "Hierarkia + Verkko" etc. under the Kartta row while the checkboxes are folded. */
+function MapSummary({ onOpen }: { onOpen: () => void }) {
+  const t = useT()
+  const desk = useStore((s) => s.desk)
+  const settings = useStore((s) => s.settings)
+  const f = mapFlags(desk, settings)
+  const parts = [f.hier && t('desk.hier'), f.net && t('desk.net')].filter(Boolean) as string[]
+  if (!parts.length) parts.push(t('desk.noLines'))
+  if (f.own) parts.push(t('desk.own'))
+  return (
+    <button className="dsum" title={t('desk.layers')} onClick={onOpen}>
+      {parts.join(' + ')}
+    </button>
+  )
+}
+
 export function DeskSide() {
   const t = useT()
   const desk = useStore((s) => s.desk)
   const view = useStore((s) => s.view)
   const [pop, setPop] = useState(false)
+  // map checkboxes: folded each time the app starts
+  const [opts, setOpts] = useState(false)
   const rail = desk.treeHidden || desk.full === 'map'
   const inWork = view !== 'settings'
   const homeOn = inWork && !desk.full && desk.notes && desk.map
-  const item = (p: DPane, icon: string, name: string) => {
+  const item = (p: DPane, icon: string, name: string, extra?: React.ReactNode) => {
     const on = inWork && shown(desk, p)
     return (
       <div className="dni">
@@ -58,6 +76,7 @@ export function DeskSide() {
           <span className="dl">{name}</span>
           <span className={'dsw' + (on ? ' y' : '')} aria-hidden="true" />
         </button>
+        {extra}
         <button
           className={'dib' + (desk.full === p && inWork ? ' on' : '')}
           title={desk.full === p ? t('desk.unfull') : t('desk.full', { name })}
@@ -86,8 +105,17 @@ export function DeskSide() {
           <Icon n="home" />
           <span className="dl">{t('desk.home')}</span>
         </button>
-        {item('map', 'map', t('desk.map'))}
-        {!rail && <MapChecks />}
+        {item(
+          'map',
+          'map',
+          t('desk.map'),
+          !rail && (
+            <button className="dib dexp" aria-expanded={opts} title={t('desk.layers')} aria-label={t('desk.layers')} onClick={() => setOpts((v) => !v)}>
+              <Icon n={opts ? 'down' : 'right'} />
+            </button>
+          ),
+        )}
+        {!rail && (opts ? <MapChecks /> : <MapSummary onOpen={() => setOpts(true)} />)}
         {rail && (
           <button className={'dnb' + (pop ? ' on' : '')} title={t('desk.layers')} aria-label={t('desk.layers')} aria-expanded={pop} onClick={() => setPop((v) => !v)}>
             <Icon n="layers" />
@@ -98,7 +126,7 @@ export function DeskSide() {
             <MapChecks />
           </div>
         )}
-        {item('notes', 'notes', t('desk.notes'))}
+        {item('notes', 'notes', t('desk.notes'), !rail && <span className="dexp" aria-hidden="true" />)}
         <button
           className={'dnb' + (desk.search && inWork ? ' on' : '')}
           data-desk-search=""

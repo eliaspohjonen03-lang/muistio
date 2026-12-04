@@ -19,6 +19,8 @@ export interface Entry {
   editor: Editor
   flush: () => Promise<void>
   actions: EdActions
+  /** a subpage editor inside another editor */
+  nested?: boolean
 }
 
 const entries = new Set<Entry>()
@@ -32,13 +34,17 @@ const emit = () => {
 
 export function register(e: Entry) {
   entries.add(e)
+  emit()
   return () => {
     entries.delete(e)
-    if (active.get(e.paneKey) === e) {
-      active.delete(e.paneKey)
-      emit()
-    }
+    if (active.get(e.paneKey) === e) active.delete(e.paneKey)
+    emit()
   }
+}
+
+/** Tells the toolbars that an editor became editable or read-only. */
+export function touch() {
+  emit()
 }
 
 export function setActive(paneKey: number, e: Entry | null) {
@@ -48,7 +54,11 @@ export function setActive(paneKey: number, e: Entry | null) {
 }
 
 export function getActive(paneKey: number) {
-  return active.get(paneKey) ?? null
+  const a = active.get(paneKey)
+  if (a) return a
+  // nothing focused yet: an editable page (desktop) still has its toolbar
+  for (const e of entries) if (e.paneKey === paneKey && !e.nested && e.editor.isEditable) return e
+  return null
 }
 
 export function useActive(paneKey: number): Entry | null {
@@ -56,7 +66,11 @@ export function useActive(paneKey: number): Entry | null {
     (f) => (subs.add(f), () => subs.delete(f)),
     () => ver,
   )
-  return active.get(paneKey) ?? null
+  const a = active.get(paneKey)
+  if (a) return a
+  // nothing focused yet: an editable page (desktop) still has its toolbar
+  for (const e of entries) if (e.paneKey === paneKey && !e.nested && e.editor.isEditable) return e
+  return null
 }
 
 /** Saves pending edits of a page (all editors showing it). */
