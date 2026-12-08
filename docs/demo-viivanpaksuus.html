@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haaran koko viivan paksuutena</title>
+<meta name="claude:search" content="Interaktiivinen demo muistiinpanosovelluksen karttanäkymästä, jossa hierarkiaviivojen paksuus kertoo, montako sivua haaran alla on. Tumma säteittäinen puukaavio, jonka asetuksista voi vaihtaa nykyisen syvyyspohjaisen paksuuden ja sivumäärään perustuvan paksuuden välillä sekä valita skaalan. Muistuttaa mielikarttaa tai virtauskaaviota (Sankey).">
+<style>
+/* VOICE: rauhallinen työkalu-demo, sama ilme kuin sovelluksen kartta
+   IDEA: jokiverkosto – mitä enemmän sivuja virtaa haaraan, sitä leveämpi uoma
+   PICTURE: itse kartta canvasilla, iso, säätimet sivussa
+   COLOUR and TYPE: sovelluksen tumma pohja ja haaravärit; system-ui
+   LAYOUT: kartta vasemmalla täysleveänä, ohjauspaneeli oikealla, alle 760px pinoon */
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f3,#111214);--panel:light-dark(#ffffff,#1a1b1f);--ink:light-dark(#17181b,#e9e9ec);--mut:light-dark(#62656d,#9a9ca4);--line:light-dark(#e2e2df,#2a2b31);--acc:light-dark(#d9661f,#f0883e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100vh}
+.fig{position:relative;min-height:520px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;cursor:default}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 4px 16px #0004;display:none;white-space:nowrap}
+.tip b{font-weight:650}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:22px 20px;display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+h1{font-size:22px;line-height:1.15;margin:0;text-wrap:balance}
+p{margin:0;color:var(--mut);font-size:14px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.lbl{font-size:13px;font-weight:600}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;font:inherit;font-size:13px;padding:9px 6px;min-height:40px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;align-items:center;gap:10px;font-size:13px}
+.row input[type=range]{flex:1;accent-color:var(--acc)}
+.row output{width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;min-height:32px}
+label.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 2.4em;gap:8px;font-size:13px;align-items:center}
+.bar i{display:block;height:6px;border-radius:3px;margin-top:3px}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+code{font-size:12.5px;background:var(--bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.note{font-size:12.5px}
+.disabled{opacity:.4;pointer-events:none}
+@media(max-width:760px){.wrap{grid-template-columns:1fr;height:auto}.fig{min-height:70vh}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="fig" id="fig"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>
+  <aside>
+    <div class="grp">
+      <h1>Viivan paksuus = sivuja haarassa</h1>
+      <p>Demo karttanäkymän hierarkiaviivoista. Vie hiiri pallon päälle nähdäksesi haaran sivumäärän. Sisältö on kuvakaappauksesta poimittu, osa nimistä lisätty täytteeksi.</p>
+    </div>
+    <div class="grp">
+      <span class="lbl">Paksuus perustuu</span>
+      <div class="seg" id="mode">
+        <button data-v="depth">Syvyyteen (nyt)</button>
+        <button data-v="count" aria-pressed="true">Sivumäärään</button>
+      </div>
+    </div>
+    <div class="grp" id="countOpts">
+      <span class="lbl">Skaala</span>
+      <div class="seg" id="scale">
+        <button data-v="lin">Lineaarinen</button>
+        <button data-v="sqrt" aria-pressed="true">Neliöjuuri</button>
+        <button data-v="log">Logaritmi</button>
+      </div>
+      <div class="row">Ohuin<input type="range" id="wmin" min="0.5" max="3" step="0.25" value="1"><output id="wminO"></output></div>
+      <div class="row">Paksuin<input type="range" id="wmax" min="4" max="24" step="1" value="12"><output id="wmaxO"></output></div>
+      <label class="chk"><input type="checkbox" id="taper" checked> Kapeneva viiva (kuin puun oksa)</label>
+    </div>
+    <div class="grp">
+      <span class="lbl">Pääsivujen koot</span>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="grp">
+      <span class="lbl">Kaava</span>
+      <p class="note"><code>w = ohuin + (paksuin − ohuin) · f(n) / f(N)</code>, missä <code>n</code> on lapsen haaran sivumäärä (lapsi itse mukaan lukien) ja <code>N</code> suurin pääsivun haara. Neliöjuuri pitää ison haaran selvästi paksuimpana mutta ei anna sen jyrätä muita; logaritmi tasoittaa vielä enemmän.</p>
+      <p class="note">Toteutus olisi pieni: <code>MapView.tsx</code>:n <code>lineWidth</code>-rivi syvyyskaavan tilalle ja haarojen koot laskettuna kerran graafista.</p>
+    </div>
+  </aside>
+</div>
+<script>
+{
+const T = (name, ...kids) => ({ name, kids });
+const L = (...names) => names.map(n => T(n));
+const data = T('ylin taso',
+  T('Universaalit ilmiöt',
+    T('Kehitystoiminta ilmiönä', ...L('Kehityksen tradeoff', 'Kehityksen aiheuttamat muutokset', 'Kehittymisen haaste', 'Kehityksen mittaaminen')),
+    ...L('Hajauttaminen vs. keskittäminen', 'Teknologia ilmiönä', 'Neuvotteluvoima')),
+  T('Fundamentaalit tarpeet', ...L('Puoliso', 'Taide', 'Terveys', 'Uni', 'Viihtyvyys ja ajanviete', 'Liikunta', 'Ajan seuraaminen', 'Ihmisliikenne', 'Tilantarve', 'Tiedon tallettaminen', 'Koulutus', 'Ravinto', 'Tavaraliikenne', 'Energia', 'Lämpö', 'Näkeminen', 'Turvallisuus', 'Kommunikaatio', 'Sosiaalinen elämä')),
+  T('Yritysjohtaminen', T('Yrityskulttuuri'), T('Yritysten toimintalogiikka', ...L('Tesla', 'Toyota'))),
+  T('Kurssimuistiinpanot',
+    T('Ainedidaktiikka'),
+    T('TUTA.354 Sourcing and Supply',
+      T('1. Role of purchasing', ...L('Muutokset ja haasteet', 'Hankinnan merkitys liiketoiminnalle', 'hankinta', 'Hankinnan rooli arvoketjussa', 'Tavoitteet', 'Käsitteet')),
+      T('2. Industrial buying behaviour',
+        ...L('Pullonkaulat ja ongelmat', 'Ostokäyttäytyminen', 'Ostotilanteet', 'Tavoitteet', 'E-procurement', 'Laajennettu ostoprosessi', 'Ostajan rooli'),
+        T('Hankintaprosessin johtaminen',
+          T('Lineaarinen ostoprosessi', ...L('1. Speksausvaihe', '2. Toimittajavalinta', '3. Sopimusneuvottelu', '4. Tilaaminen ja tilauksen seuranta', '5. Jälkiarviointi')))),
+      T('3. Purchasing management',
+        ...L('Käytännön havaintoja', 'Hankinnan kehityskaari', 'Hankinnan johtaminen', 'Ensisijaiset hankinnat', 'Tavoitteet'),
+        T('Ammattimainen hankinta', ...L('Suorituskykyperusteisuus', 'Toiminnot integroiva hankinta', 'Business alignment'))))),
+  T('Henkilökohtinen elämä',
+    T('Mind Bank'), T('Omat projektit'),
+    T('Opetusharjoittelu', T('Opetuskokeilu', T('Ympyröiden leikkauspisteet')), T('Tutkiva harjoittelu'))));
+
+const HUES = { 'Universaalit ilmiöt': ['#4fe3a5', '#12a372'], 'Fundamentaalit tarpeet': ['#d56ff2', '#a63fc4'], 'Yritysjohtaminen': ['#79a6f5', '#3d6fd0'], 'Kurssimuistiinpanot': ['#f0843a', '#d0621a'], 'Henkilökohtinen elämä': ['#f0843a', '#d0621a'] };
+
+// count, leaves, depth, colour
+const nodes = [];
+(function walk(n, d, par, top) {
+  n.d = d; n.par = par; n.top = d === 1 ? n.name : top;
+  nodes.push(n);
+  n.kids = n.kids || [];
+  n.kids.forEach(k => walk(k, d + 1, n, n.top));
+  n.n = 1 + n.kids.reduce((s, k) => s + k.n, 0);
+  n.leaves = n.kids.length ? n.kids.reduce((s, k) => s + k.leaves, 0) : 1;
+})(data, 0, null, null);
+
+// radial layout: angle span proportional to leaves (sqrt-softened), radius by depth
+(function place(n, a0, a1) {
+  const a = (a0 + a1) / 2, r = n.d === 0 ? 0 : 110 + (n.d - 1) * 80;
+  n.a = a; n.x = Math.cos(a) * r; n.y = Math.sin(a) * r;
+  const wsum = n.kids.reduce((s, k) => s + k.leaves + 0.3, 0);
+  let t = a0;
+  for (const k of n.kids) { const s = (a1 - a0) * (k.leaves + 0.3) / wsum; place(k, t, t + s); t += s; }
+})(data, -Math.PI * 0.95, Math.PI * 1.05);
+
+const S = { mode: 'count', scale: 'sqrt', wmin: 1, wmax: 12, taper: true };
+const N = Math.max(...data.kids.map(k => k.n));
+const f = n => S.scale === 'lin' ? n : S.scale === 'sqrt' ? Math.sqrt(n) : Math.log(n + 1);
+const width = n => S.mode === 'depth' ? null : S.wmin + (S.wmax - S.wmin) * (f(n) - f(1)) / (f(N) - f(1));
+const depthW = d => d === 1 ? 3.5 : Math.max(1, 3.2 - (d - 1) * 0.7);
+
+const cv = document.getElementById('cv'), fig = document.getElementById('fig'), tip = document.getElementById('tip');
+let view = { k: 1, ox: 0, oy: 0 }, hover = null;
+const dark = () => {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
+const col = n => n.d === 0 ? (dark() ? '#e9e9ec' : '#444') : HUES[n.top][dark() ? 0 : 1];
+const scr = n => [view.ox + n.x * view.k, view.oy + n.y * view.k];
+const short = (s, m = 26) => s.length > m ? s.slice(0, m - 1) + '…' : s;
+
+function draw() {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+  const pad = w < 520 ? 40 : 160;
+  const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+  view.k = Math.min((w - pad * 2) / bw, (h - 60) / bh);
+  view.ox = w / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * view.k;
+  view.oy = h / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * view.k;
+  const zk = Math.min(1, Math.max(0.55, view.k));
+  const path = new Set(); for (let p = hover; p; p = p.par) path.add(p);
+  const inHover = n => { for (let p = n; p; p = p.par) if (p === hover) return true; return false; };
+
+  // edges, thickest first so thin ones stay visible on top
+  const edges = nodes.filter(n => n.par).sort((a, b) => b.n - a.n);
+  for (const n of edges) {
+    const [ax, ay] = scr(n.par), [bx, by] = scr(n);
+    const hi = hover && (path.has(n) || inHover(n));
+    ctx.globalAlpha = hover && !hi ? 0.18 : 0.88;
+    ctx.fillStyle = ctx.strokeStyle = col(n);
+    if (S.mode === 'depth') {
+      ctx.lineWidth = depthW(n.d) * (hi && path.has(n) ? 2 : 1);
+      ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      continue;
+    }
+    const w0 = width(n.n) * zk;
+    if (!S.taper) {
+      ctx.lineWidth = w0; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      continue;
+    }
+    const w1 = (n.kids.length ? width(n.n - 1) : S.wmin * 0.6) * zk;
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    ctx.beginPath();
+    ctx.moveTo(ax + nx * w0 / 2, ay + ny * w0 / 2);
+    ctx.lineTo(bx + nx * w1 / 2, by + ny * w1 / 2);
+    ctx.lineTo(bx - nx * w1 / 2, by - ny * w1 / 2);
+    ctx.lineTo(ax - nx * w0 / 2, ay - ny * w0 / 2);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx, by, w1 / 2, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // nodes + labels
+  const bg = getComputedStyle(document.body).backgroundColor, ink = dark() ? '#d6d7db' : '#2a2b2f';
+  for (const n of nodes) {
+    const [x, y] = scr(n);
+    const dim = hover && !path.has(n) && !inHover(n);
+    ctx.globalAlpha = dim ? 0.3 : 1;
+    const r = n.d === 0 ? 6 : n.d === 1 ? 7 : n.kids.length ? 4.5 : 3.2;
+    ctx.fillStyle = col(n);
+    ctx.beginPath(); ctx.arc(x, y, r * zk + 0.5, 0, 7); ctx.fill();
+    if (n === hover) { ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke(); }
+    const big = n.d <= 1;
+    ctx.font = `${big ? 650 : 400} ${big ? 14 : 11.5}px system-ui,sans-serif`;
+    const right = Math.cos(n.a) >= 0 || n.d === 0;
+    ctx.textAlign = n.d === 0 ? 'center' : right ? 'left' : 'right';
+    ctx.textBaseline = 'middle';
+    const tx = n.d === 0 ? x : x + (right ? 8 : -8), ty = n.d === 0 ? y + 16 : y;
+    const label = n.d === 0 ? n.name : short(n.name, big ? 30 : 24);
+    if (w < 520 && n.d > 1 && !n.kids.length) continue;
+    ctx.lineWidth = 4; ctx.strokeStyle = bg; ctx.lineJoin = 'round';
+    ctx.strokeText(label, tx, ty);
+    ctx.fillStyle = n.d === 0 ? (dark() ? '#8b8d95' : '#777') : ink;
+    ctx.fillText(label, tx, ty);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function pick(ev) {
+  const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  let best = null, bd = 16;
+  for (const n of nodes) { const [x, y] = scr(n), d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = n; } }
+  if (best !== hover) { hover = best; draw(); }
+  if (best) {
+    const w = width(best.n);
+    tip.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = best.name; tip.append(b);
+    tip.append(document.createElement('br'), `${best.n} ${best.n === 1 ? 'sivu' : 'sivua'} haarassa` + (best.par && w != null ? ` · viiva ${w.toFixed(1)} px` : ''));
+    tip.style.display = 'block';
+    const tx = Math.min(mx + 14, fig.clientWidth - tip.offsetWidth - 8);
+    tip.style.left = Math.max(8, tx) + 'px'; tip.style.top = (my + 16) + 'px';
+  } else tip.style.display = 'none';
+}
+cv.addEventListener('pointermove', pick);
+cv.addEventListener('pointerdown', pick);
+cv.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; draw(); });
+
+// controls
+function seg(id, key) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S[key] = b.dataset.v;
+    for (const x of el.children) x.setAttribute('aria-pressed', x === b);
+    sync();
+  });
+}
+seg('mode', 'mode'); seg('scale', 'scale');
+for (const id of ['wmin', 'wmax']) document.getElementById(id).addEventListener('input', e => { S[id] = +e.target.value; sync(); });
+document.getElementById('taper').addEventListener('change', e => { S.taper = e.target.checked; sync(); });
+
+function sync() {
+  document.getElementById('countOpts').classList.toggle('disabled', S.mode === 'depth');
+  document.getElementById('wminO').textContent = S.wmin + ' px';
+  document.getElementById('wmaxO').textContent = S.wmax + ' px';
+  draw();
+}
+document.getElementById('bars').innerHTML = data.kids.slice().sort((a, b) => b.n - a.n).map(k =>
+  `<div class="bar"><span>${k.name}<i style="width:${(k.n / N * 100).toFixed(1)}%;background:${HUES[k.top][0]}"></i></span><span>${k.n}</span></div>`).join('');
+
+const ro = new ResizeObserver(draw); ro.observe(fig);
+const mo = new MutationObserver(draw); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+sync();
+}
+</script>
+</body>
+</html>
