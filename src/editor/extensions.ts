@@ -9,6 +9,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeView, EditorView } from '@tiptap/pm/view'
 import { Plugin, TextSelection, NodeSelection, Selection } from '@tiptap/pm/state'
+import { Mapping } from '@tiptap/pm/transform'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { getState, subscribe } from '../state/store'
 import { G } from '../state/graph'
@@ -648,6 +649,49 @@ function arrowAcross(view: EditorView, down: boolean): boolean {
   return true
 }
 
+/**
+ * Lists that end up next to each other while editing (e.g. the paragraph between them was deleted) become one
+ * list: in the file, bullets on consecutive lines are one list. Lists read from the file as separate (a blank
+ * line between them) stay separate: only lists that something between them separated before the edit are joined.
+ */
+const ListJoin = Extension.create({
+  name: 'listJoin',
+  addProseMirrorPlugins() {
+    const LISTS = new Set(['bulletList', 'orderedList', 'taskList'])
+    return [
+      new Plugin({
+        appendTransaction(trs, _old, state) {
+          const edits = trs.filter((tr) => tr.docChanged && !tr.getMeta('preventUpdate') && tr.getMeta('addToHistory') !== false)
+          if (!edits.length) return null
+          // join only lists that were not next to each other before this edit (something between them was removed)
+          const m = new Mapping()
+          for (const tr of trs) m.appendMapping(tr.mapping)
+          const back = m.invert()
+          const oldDoc = trs[0].before
+          const joins: number[] = []
+          state.doc.descendants((n, pos, parent, index) => {
+            if (!parent || index === 0 || !LISTS.has(n.type.name)) return
+            const prev = parent.child(index - 1)
+            if (prev.type !== n.type) return
+            if (n.type.name === 'orderedList' && prev.attrs.listType !== n.attrs.listType) return
+            const r = back.mapResult(pos, 1)
+            if (r.pos > oldDoc.content.size) return
+            const $o = oldDoc.resolve(r.pos)
+            const before = $o.nodeBefore
+            if (before && before.type === n.type && $o.nodeAfter?.type === n.type) return
+            joins.push(pos)
+          })
+          if (!joins.length) return null
+          const tr = state.tr
+          // from the end, so the earlier positions stay valid
+          for (const pos of joins.reverse()) tr.join(pos)
+          return tr
+        },
+      }),
+    ]
+  },
+})
+
 const GapWrite = Extension.create({
   name: 'gapWrite',
   priority: 1000,
@@ -735,5 +779,6 @@ export function buildExtensions(hooks: () => EdHooks | null, placeholder: () => 
     Attachment,
     RawBlock,
     GapWrite,
+    ListJoin,
   ]
 }
