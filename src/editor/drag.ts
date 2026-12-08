@@ -40,11 +40,30 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
   const sx = e.clientX
   const sy = e.clientY
   let moved = false
-  const tops = () => {
-    const out: { pos: number; el: HTMLElement }[] = []
-    view.state.doc.forEach((_n, off) => {
-      const el = view.nodeDOM(off) as HTMLElement | null
-      if (el && el.nodeType === 1) out.push({ pos: off, el })
+  const dragged = view.state.doc.nodeAt(pos)
+  /** Every place the subpage may go: before each block at any depth (inside
+   *  lists and quotes too) and after the last block of each container. */
+  const slots = () => {
+    const out: { pos: number; y: number; left: number; width: number }[] = []
+    const doc = view.state.doc
+    if (!dragged) return out
+    const fits = (p: number) => {
+      const $p = doc.resolve(p)
+      return $p.parent.canReplaceWith($p.index(), $p.index(), dragged.type)
+    }
+    const add = (p: number, el: Element | null, after: boolean) => {
+      if (!el || el.nodeType !== 1 || !fits(p)) return
+      const r = (el as HTMLElement).getBoundingClientRect()
+      if (!r.height) return
+      out.push({ pos: p, y: after ? r.bottom + 1 : r.top - 3, left: r.left, width: r.width })
+    }
+    doc.descendants((n, p, parent, index) => {
+      if (!n.isBlock) return false
+      const el = view.nodeDOM(p) as Element | null
+      add(p, el, false)
+      if (parent && index === parent.childCount - 1) add(p + n.nodeSize, el, true)
+      // a subpage block is drawn by its own view: nothing to look into
+      return !n.isAtom && !n.isTextblock
     })
     return out
   }
@@ -59,17 +78,13 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
       setInto(null)
       return
     }
-    // over another subpage: its header's middle, or anywhere inside an opened one, means "into"
+    // over the middle of another subpage's title row: the dragged page goes into it
     const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
     const sub = under?.closest<HTMLElement>('.sub[data-sub]') ?? null
     const self = view.nodeDOM(pos) as HTMLElement | null
-    if (sub && !sub.classList.contains('miss') && !(self && self.contains(sub))) {
-      const top = sub.parentElement?.closest('.ed[data-page]') === hostEd
-      const head = sub.querySelector<HTMLElement>(':scope > .subh')
-      const hr = head?.getBoundingClientRect()
-      const inHead = !!hr && ev.clientY >= hr.top && ev.clientY <= hr.bottom
-      const mid = !!hr && ev.clientY > hr.top + hr.height * 0.3 && ev.clientY < hr.bottom - hr.height * 0.3
-      if (!top || mid || !inHead) {
+    if (sub && !sub.classList.contains('miss') && !(self && self.contains(sub)) && !sub.contains(view.dom)) {
+      const hr = sub.querySelector<HTMLElement>(':scope > .subh')?.getBoundingClientRect()
+      if (hr && ev.clientY > hr.top + hr.height * 0.25 && ev.clientY < hr.bottom - hr.height * 0.25) {
         line.style.display = 'none'
         target = null
         setInto(sub)
@@ -77,18 +92,17 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
       }
     }
     setInto(null)
-    const ks = tops()
-    let idx = ks.length
-    for (let i = 0; i < ks.length; i++) {
-      const r = ks[i].el.getBoundingClientRect()
-      if (ev.clientY < r.top + r.height / 2) {
-        idx = i
-        break
-      }
+    // otherwise: the nearest place between blocks; at the same height the deepest one the pointer is right of
+    const ss = slots()
+    if (!ss.length) return
+    let best = ss[0]
+    let bs = Infinity
+    for (const sl of ss) {
+      const score = Math.abs(ev.clientY - sl.y) + (sl.left > ev.clientX + 10 ? 40 : -sl.left * 0.001)
+      if (score < bs) (bs = score), (best = sl)
     }
-    const y = idx < ks.length ? ks[idx].el.getBoundingClientRect().top - 4 : ks.length ? ks[ks.length - 1].el.getBoundingClientRect().bottom + 1 : r0.top
-    Object.assign(line.style, { display: 'block', left: r0.left + 'px', width: r0.width + 'px', top: y + 'px' })
-    target = idx < ks.length ? ks[idx].pos : view.state.doc.content.size
+    Object.assign(line.style, { display: 'block', left: best.left + 'px', width: best.width + 'px', top: best.y + 'px' })
+    target = best.pos
   }
   const up = async (ev: PointerEvent) => {
     removeEventListener('pointermove', move)
@@ -112,7 +126,7 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
       if (outside) await outside(ev, node.attrs.id, from)
       return
     }
-    if (target === pos || target === pos + node.nodeSize) return
+    if (target >= pos && target <= pos + node.nodeSize) return
     const tr = view.state.tr
     tr.delete(pos, pos + node.nodeSize)
     tr.insert(tr.mapping.map(target), node)
