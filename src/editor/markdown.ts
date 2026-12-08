@@ -186,7 +186,12 @@ export function parseInline(src: string, R: Resolver = nullResolver, marks: Mark
           } else {
             const known = R.title(target) !== null
             const id = known ? target : R.byTitle(target)
-            const attrs = { id: id ?? null, label: label ?? (known ? null : target), raw: label === null && !known ? target : null }
+            const attrs: Record<string, unknown> = { id: id ?? null, label: label ?? (known ? null : target), raw: label === null && !known ? target : null }
+            // a link's own text (e.g. the name inflected to fit the sentence): anything other than the page's title
+            if (!emb) {
+              const title = id ? R.title(id) : null
+              attrs.alias = id && title !== null && label !== null && label.trim() && label !== title ? label : null
+            }
             out.push({ type: emb ? 'inlineEmbed' : 'wikiLink', attrs })
           }
           i = end + 2
@@ -620,6 +625,7 @@ const MARK_ORDER = ['link', 'bold', 'italic', 'strike', 'highlight', 'code']
 const DELIM: Record<string, string> = { bold: '**', italic: '*', strike: '~~', highlight: '==' }
 
 function labelOf(a: Record<string, any>, R: Resolver) {
+  if (a.alias) return a.alias
   if (a.id) {
     const t = R.title(a.id)
     if (t !== null) return t

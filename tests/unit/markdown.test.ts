@@ -79,6 +79,14 @@ describe('markdown round-trip', () => {
     expect(serializeBlock(node, R)).toBe('[[a1b2c3d4|Kahvinkeitto]]')
   })
 
+  it('keeps a link text of its own (an inflected name) and shows the title otherwise', () => {
+    const s = 'Keitä [[a1b2c3d4|kahvinkeittoa]] ja [[a1b2c3d4|Kahvinkeitto]].\n'
+    const { doc, meta } = parseMarkdown(s, R)
+    const links = doc.content![0].content!.filter((n) => n.type === 'wikiLink')
+    expect(links.map((l) => l.attrs!.alias)).toEqual(['kahvinkeittoa', null])
+    expect(serializeMarkdown(doc, meta, R)).toBe(s)
+  })
+
   it('resolves [[Title]] without id but keeps the text', () => {
     const s = 'Katso [[Pavut]].\n'
     const { doc, meta } = parseMarkdown(s, R)

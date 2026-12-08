@@ -127,7 +127,7 @@
     "video": "Video",
     "subpage": "+ Subpage",
     "fromSelection": "Subpage from selection",
-    "asLink": "Make a link", "asTag": "Make a tag", "asSub": "Make a subpage", "selMenu": "Selection", "noTag": "A tag needs letters", "selectFirst": "Select some text first",
+    "linkText": "Edit the link text", "linkTextHint": "Link text (the link goes to {name})", "linkTitle": "Use the page name", "unlink": "Make it plain text", "asLink": "Make a link", "asTag": "Make a tag", "asSub": "Make a subpage", "selMenu": "Selection", "noTag": "A tag needs letters", "selectFirst": "Select some text first",
     "done": "Done",
     "addRow": "+ Row",
     "addCol": "+ Column",

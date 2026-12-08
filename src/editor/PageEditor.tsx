@@ -77,7 +77,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   const hooksRef = useRef<EdHooks | null>(null)
   const entryRef = useRef<Entry | null>(null)
 
-  const [selMenu, setSelMenu] = useState<{ x: number; y: number; from: number; to: number; inline: boolean } | null>(null)
+  const [selMenu, setSelMenu] = useState<{ x: number; y: number; from: number; to: number; inline: boolean; link?: boolean } | null>(null)
   const closeSelMenu = useCallback(() => setSelMenu(null), [])
   const editor = useEditor(
     {
@@ -97,8 +97,22 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
           // right click on selected text: make it a link, a tag or a subpage
           // (with no selection the browser's own menu stays, e.g. for spelling suggestions)
           contextmenu: (view, e) => {
+            if (!view.editable) return false
+            // on a link: change its text (e.g. inflect the name to fit the sentence)
+            const a = (e.target as HTMLElement).closest?.('a.wl')
+            if (a && a.closest('.ProseMirror') === view.dom) {
+              let at = -1
+              view.state.doc.descendants((n, pos) => {
+                if (at >= 0) return false
+                if (n.type.name === 'wikiLink' && view.nodeDOM(pos) === a) at = pos
+              })
+              if (at < 0) return false
+              e.preventDefault()
+              setSelMenu({ x: e.clientX, y: e.clientY, from: at, to: at + 1, inline: false, link: true })
+              return true
+            }
             const s = view.state.selection
-            if (!view.editable || s.empty || !(s instanceof TextSelection)) return false
+            if (s.empty || !(s instanceof TextSelection)) return false
             e.preventDefault()
             setSelMenu({ x: e.clientX, y: e.clientY, from: s.from, to: s.to, inline: s.$from.sameParent(s.$to) && s.$from.parent.isTextblock })
             return true
@@ -426,8 +440,37 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       label = r.create
     }
     if (!target) return
-    editor.chain().focus().insertContentAt({ from: r0.from, to: r0.to }, { type: 'wikiLink', attrs: { id: target, label } }).run()
+    // the selected text stays as the link's text (the page's own name only when they are the same)
+    const alias = r0.text !== label ? r0.text : null
+    editor.chain().focus().insertContentAt({ from: r0.from, to: r0.to }, { type: 'wikiLink', attrs: { id: target, label, alias } }).run()
     await flush()
+  }
+  /** The link at `pos`, if it is still there. */
+  const linkAt = (pos: number) => {
+    const n = editor?.state.doc.nodeAt(pos)
+    return n && n.type.name === 'wikiLink' ? n : null
+  }
+  const linkTitle = (id: string | null) => (id ? new G(getState().graph, getState().theme).title(id) : '')
+  const setLinkText = (pos: number, text: string | null) => {
+    const n = linkAt(pos)
+    if (!n || !editor) return
+    const v = (text ?? '').replace(/[\[\]|\n]/g, ' ').trim()
+    const alias = v && v !== linkTitle(n.attrs.id) ? v : null
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, alias }))
+    editor.commands.focus()
+  }
+  const editLinkText = async (pos: number) => {
+    const n = linkAt(pos)
+    if (!n) return
+    const v = await openModal<string | null>({ kind: 'prompt', title: tt('toolbar.linkText'), label: tt('toolbar.linkTextHint', { name: linkTitle(n.attrs.id) }), value: n.attrs.alias || linkTitle(n.attrs.id) })
+    editor?.view.focus()
+    if (v !== null) setLinkText(pos, v)
+  }
+  const unlink = (pos: number) => {
+    const n = linkAt(pos)
+    if (!n || !editor) return
+    const text = n.attrs.alias || linkTitle(n.attrs.id) || n.attrs.label || n.attrs.raw || ''
+    editor.chain().focus().insertContentAt({ from: pos, to: pos + n.nodeSize }, text ? { type: 'text', text } : []).run()
   }
   const selAsTag = (m: { from: number; to: number }) => {
     if (!editor) return
@@ -607,7 +650,11 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
             y={selMenu.y}
             label={t('toolbar.selMenu')}
             onClose={closeSelMenu}
-            items={[
+            items={selMenu.link ? [
+              { label: t('toolbar.linkText'), run: () => editLinkText(selMenu.from) },
+              ...(linkAt(selMenu.from)?.attrs.alias ? [{ label: t('toolbar.linkTitle'), run: () => setLinkText(selMenu.from, null) }] : []),
+              { label: t('toolbar.unlink'), run: () => unlink(selMenu.from) },
+            ] : [
               ...(selMenu.inline
                 ? [
                     { label: t('toolbar.asLink'), run: () => selAsLink(selMenu) },

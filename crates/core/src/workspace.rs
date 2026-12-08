@@ -1068,6 +1068,7 @@ impl Workspace {
         if meta.title == title {
             return Ok(());
         }
+        let old_title = meta.title.clone();
         let t = title.clone();
         self.edit_doc(id, "rename", |d| {
             d.fm.get_or_insert_with(Frontmatter::default)
@@ -1101,13 +1102,15 @@ impl Workspace {
                 }
             }
         }
-        self.update_labels(id)?;
+        self.update_labels(id, &old_title)?;
         Ok(())
     }
 
-    /// Rewrites display names of references to `id` in every page.
-    fn update_labels(&mut self, id: &str) -> Result<()> {
+    /// Rewrites display names of references to `id` in every page. Subpages always show the title;
+    /// a link keeps its own text (e.g. the name inflected to fit the sentence) unless it was the old title.
+    fn update_labels(&mut self, id: &str, old: &str) -> Result<()> {
         let title = self.title(id);
+        let old = old.to_string();
         let refs: Vec<String> = self
             .pages
             .values()
@@ -1117,9 +1120,11 @@ impl Workspace {
         for r in refs {
             let t = title.clone();
             let target = id.to_string();
+            let o = old.clone();
             self.edit_body(&r, |b| {
-                markup::rewrite_refs(b, |tg, label, _| {
-                    (tg == target && label != Some(t.as_str()))
+                markup::rewrite_refs(b, |tg, label, embed| {
+                    let own_text = !embed && label.is_some_and(|l| l != o && l != t);
+                    (tg == target && label != Some(t.as_str()) && !own_text)
                         .then(|| (tg.to_string(), Some(t.clone())))
                 })
             })?;
@@ -1913,12 +1918,13 @@ impl Workspace {
             if let Some(m) = self.pages.get(id).cloned() {
                 let new_title = stem(&m.path).to_string();
                 if names::sanitize(&m.title) != new_title {
+                    let old_title = m.title.clone();
                     let t = new_title.clone();
                     self.edit_doc(id, "rename", |d| {
                         d.fm.get_or_insert_with(Frontmatter::default)
                             .set("title", &t);
                     })?;
-                    self.update_labels(id)?;
+                    self.update_labels(id, &old_title)?;
                 }
             }
         }

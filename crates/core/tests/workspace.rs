@@ -86,6 +86,21 @@ fn rename_updates_files_and_labels() {
 }
 
 #[test]
+fn rename_keeps_a_link_text_of_its_own() {
+    let mut t = setup();
+    let a = t.ws.create("Omena", None, None, true, "").unwrap();
+    let c = t.ws.create("C", None, None, true, "").unwrap();
+    let h = t.ws.pages[&c].hash.clone();
+    // a link with the name inflected to fit the sentence, and one showing the title
+    t.ws.save(&c, &format!("Monta [[{a}|omenaa]] ja [[{a}|Omena]].\n"), &h)
+        .unwrap();
+    t.ws.rename(&a, "Omenapuu").unwrap();
+    let b = body(&t, &c);
+    assert!(b.contains(&format!("[[{a}|omenaa]]")), "{b}");
+    assert!(b.contains(&format!("[[{a}|Omenapuu]]")), "{b}");
+}
+
+#[test]
 fn name_collisions_get_numbers() {
     let mut t = setup();
     let a = t.ws.create("Sama", None, None, true, "").unwrap();

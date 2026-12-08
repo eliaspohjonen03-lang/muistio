@@ -88,6 +88,26 @@ test.describe('editor', () => {
     await page.mouse.click(box.x + 20, box.y + box.height / 2, { button: 'right' })
     await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Make a subpage' }).click()
     await expect.poll(() => body('Lineaarialgebra')).toMatch(/!\[\[\w+\|Oma alaosio tästä\]\]/)
+    // an inflected word keeps its own text as the link text
+    await ed.locator('.ProseMirror > p').first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' ja monta neuroverkkoa')
+    await at('neuroverkkoa')
+    await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Make a link' }).click()
+    await page.locator('.modal input').fill('Neuroverkot')
+    await expect(page.locator('.modal [role=option]').first()).toContainText('Neuroverkot')
+    await page.keyboard.press('Enter')
+    await expect(ed.locator('a.wl', { hasText: 'neuroverkkoa' })).toBeVisible()
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/monta \[\[\w+\|neuroverkkoa\]\]/)
+    // right click on a link: edit its text, then back to the page name
+    await ed.locator('a.wl', { hasText: 'neuroverkkoa' }).click({ button: 'right' })
+    await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Edit the link text' }).click()
+    await page.locator('.modal input').fill('neuroverkoista')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/monta \[\[\w+\|neuroverkoista\]\]/)
+    await ed.locator('a.wl', { hasText: 'neuroverkoista' }).click({ button: 'right' })
+    await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Use the page name' }).click()
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/monta \[\[\w+\|Neuroverkot\]\]/)
   })
 
   test('one click on a link opens the page next to it; opening a subpage does not start editing', async ({ app: page }) => {

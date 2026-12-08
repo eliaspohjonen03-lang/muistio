@@ -271,16 +271,16 @@ export const WikiLink = Node.create<{ hooks: () => EdHooks | null }>({
     return { hooks: () => null }
   },
   addAttributes() {
-    return { id: { default: null }, label: { default: null }, raw: { default: null } }
+    return { id: { default: null }, label: { default: null }, raw: { default: null }, alias: { default: null } }
   },
   parseHTML() {
-    return [{ tag: 'a[data-wl]', getAttrs: (el) => ({ id: (el as HTMLElement).getAttribute('data-wl') || null, label: (el as HTMLElement).textContent }) }]
+    return [{ tag: 'a[data-wl]', getAttrs: (el) => ({ id: (el as HTMLElement).getAttribute('data-wl') || null, label: (el as HTMLElement).textContent, alias: (el as HTMLElement).getAttribute('data-alias') || null }) }]
   },
   renderHTML({ node, HTMLAttributes }) {
-    return ['a', mergeAttributes(HTMLAttributes, { 'data-wl': node.attrs.id ?? '', class: 'wl' }), titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)]
+    return ['a', mergeAttributes(HTMLAttributes, { 'data-wl': node.attrs.id ?? '', 'data-alias': node.attrs.alias ?? undefined, class: 'wl' }), node.attrs.alias || titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)]
   },
   renderText({ node }) {
-    return titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)
+    return node.attrs.alias || titleOf(node.attrs.id, node.attrs.label, node.attrs.raw)
   },
   addNodeView() {
     return ({ node, getPos }) => {
@@ -288,12 +288,13 @@ export const WikiLink = Node.create<{ hooks: () => EdHooks | null }>({
         const id = n.attrs.id as string | null
         const known = !!id && g().has(id)
         el.className = 'wl' + (known ? '' : ' miss')
-        el.textContent = titleOf(id, n.attrs.label, n.attrs.raw)
+        el.textContent = n.attrs.alias || titleOf(id, n.attrs.label, n.attrs.raw)
         el.setAttribute('href', '#')
         el.setAttribute('data-wl', id ?? '')
         if (known) el.setAttribute('data-nav', id!)
         else el.removeAttribute('data-nav')
-        el.title = known ? '' : translate(getState().lang, 'pages.missingLink')
+        // a link with its own text tells which page it goes to
+        el.title = known ? (n.attrs.alias ? g().title(id!) : '') : translate(getState().lang, 'pages.missingLink')
       })
       v.el.addEventListener('click', (e) => {
         e.preventDefault()
