@@ -34,8 +34,8 @@ const nullResolver: Resolver = { title: () => null, byTitle: () => null }
 const RE_FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/
 const RE_ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/
 const RE_HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
-const RE_LI = /^( *)([-*+]|\d{1,9}[.)]|[a-z][.)]|[ivxlcdm]{1,6}[.)])[ \t]+(.*)$/
-const RE_LI_EMPTY = /^( *)([-*+]|\d{1,9}[.)]|[a-z][.)]|[ivxlcdm]{1,6}[.)])[ \t]*$/
+const RE_LI = /^([ \t]*)([-*+]|\d{1,9}[.)]|[a-z][.)]|[ivxlcdm]{1,6}[.)])[ \t]+(.*)$/
+const RE_LI_EMPTY = /^([ \t]*)([-*+]|\d{1,9}[.)]|[a-z][.)]|[ivxlcdm]{1,6}[.)])[ \t]*$/
 const RE_TASK = /^\[([ xX])\][ \t]+(.*)$/
 const RE_TABLE_SEP = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/
 const RE_EMBED_LINE = /^!\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\][ \t]*$/
@@ -54,6 +54,13 @@ export function attachmentKind(p: string): 'image' | 'drawing' | 'audio' | 'vide
   if (/\.(m4a|opus|ogg|weba|mp3|wav)$/.test(l)) return 'audio'
   if (/\.(mp4|webm)$/.test(l)) return 'video'
   return 'file'
+}
+
+/** Width of a line's leading whitespace; a tab moves to the next multiple of 4 (CommonMark). Obsidian indents lists with tabs. */
+function indentWidth(ws: string) {
+  let c = 0
+  for (const ch of ws) c = ch === '\t' ? c + 4 - (c % 4) : c + 1
+  return c
 }
 
 function listTypeOf(marker: string, first: boolean): 'b' | 'n' | 'a' | 'r' {
@@ -412,7 +419,7 @@ function parseBlocks(src: string, R: Resolver, base = 0): Block[] {
     if (RE_HR.test(t) && !inPara) return true
     if (RE_HTML.test(t)) return true
     const li = RE_LI.exec(t)
-    if (li && li[1].length < 4) {
+    if (li && indentWidth(li[1]) < 4) {
       // in CommonMark only bullets and lists starting at 1 interrupt a paragraph
       if (!inPara) return true
       return /^[-*+]$/.test(li[2]) || li[2] === '1.' || li[2] === '1)'
@@ -515,7 +522,7 @@ function parseBlocks(src: string, R: Resolver, base = 0): Block[] {
     }
     // list
     const li = RE_LI.exec(t) || RE_LI_EMPTY.exec(t)
-    if (li && li[1].length < 4) {
+    if (li && indentWidth(li[1]) < 4) {
       const items: Item[] = []
       let j = i
       let ok = true
@@ -524,7 +531,7 @@ function parseBlocks(src: string, R: Resolver, base = 0): Block[] {
         if (m) {
           const body = m[3] ?? ''
           const tk = RE_TASK.exec(body) || (/^\[([ xX])\]$/.test(body) ? [body, body[1], ''] : null)
-          items.push({ indent: m[1].length, marker: m[2], text: tk ? tk[2] : body, task: tk ? tk[1] !== ' ' : null, extra: [] })
+          items.push({ indent: indentWidth(m[1]), marker: m[2], text: tk ? tk[2] : body, task: tk ? tk[1] !== ' ' : null, extra: [] })
         } else if (items.length && /^ {2,}\S/.test(lines[j].text) && !RE_FENCE.test(lines[j].text.trim())) {
           items[items.length - 1].extra.push(lines[j].text.trim())
         } else if (items.length && startsBlock(lines[j], false)) {

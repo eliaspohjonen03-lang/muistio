@@ -55,6 +55,17 @@ describe('markdown round-trip', () => {
     expect(serializeMarkdown(doc, meta, R)).toBe('# B\n\n*  odd   bullet*\n\nkeep  this   spacing\n')
   })
 
+  it('reads tab-indented lists (Obsidian) as nested lists', () => {
+    const { doc } = parseMarkdown('- Tradeoff\n\t- yksi\n\t- kaksi\n- Luonne\n\t- kolme\n', R)
+    expect(doc.content!.length).toBe(1)
+    const list = doc.content![0]
+    expect(list.type).toBe('bulletList')
+    expect(list.content!.length).toBe(2)
+    const sub = list.content![0].content![1]
+    expect(sub.type).toBe('bulletList')
+    expect(sub.content!.length).toBe(2)
+  })
+
   it('parses custom list types', () => {
     const { doc } = parseMarkdown('a. yksi\nb. kaksi\n', R)
     expect(doc.content![0].type).toBe('orderedList')
