@@ -520,3 +520,4 @@ a.ich::before { content: '▸ '; color: var(--bc); }
   .subh .note-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 2; }
   .subh .ib, .subh .grip, .subh .tg { flex: none; }
 }
+.ProseMirror.gaphint { cursor: text; }

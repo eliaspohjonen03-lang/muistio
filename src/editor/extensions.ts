@@ -7,7 +7,8 @@ import { TaskList, TaskItem, OrderedList } from '@tiptap/extension-list'
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
 import { ReactNodeViewRenderer } from '@tiptap/react'
-import type { NodeView } from '@tiptap/pm/view'
+import type { NodeView, EditorView } from '@tiptap/pm/view'
+import { Plugin, TextSelection, NodeSelection } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { getState, subscribe } from '../state/store'
 import { G } from '../state/graph'
@@ -491,6 +492,97 @@ const Shortcuts = Extension.create<{ hooks: () => EdHooks | null }>({
   },
 })
 
+// ---------------------------------------------------------------- writing between blocks
+
+/**
+ * Two subpages (or a subpage and a list, image …) next to each other have no
+ * line between them where the cursor could go. A click in the gap between
+ * such blocks makes an empty paragraph there and puts the cursor in it; the
+ * pointer shows a text cursor over such a gap. Enter on a selected subpage
+ * starts a line below it. (Empty paragraphs are not written to the file.)
+ */
+function gapAt(view: EditorView, x: number, y: number): number | null {
+  const doc = view.state.doc
+  const para = view.state.schema.nodes.paragraph
+  let found: number | null = null
+  const rect = (p: number) => {
+    const el = view.nodeDOM(p) as HTMLElement | null
+    return el && el.nodeType === 1 ? el.getBoundingClientRect() : null
+  }
+  const ok = (p: number) => {
+    const $p = doc.resolve(p)
+    return $p.parent.canReplaceWith($p.index(), $p.index(), para)
+  }
+  const visit = (node: PMNode, start: number) => {
+    let prev: { n: PMNode; p: number; r: DOMRect | null } | null = null
+    node.forEach((n, off) => {
+      if (found !== null || !n.isBlock) return
+      const p = start + off
+      const r = rect(p)
+      if (r && x >= r.left - 8 && x <= r.right + 8) {
+        const pv = prev as { n: PMNode; p: number; r: DOMRect | null } | null
+        if (pv && pv.r && (pv.n.isAtom || n.isAtom)) {
+          if (y >= pv.r.bottom - 6 && y <= r.top + 6 && r.top - pv.r.bottom < 48 && ok(p)) found = p
+        } else if (!pv && n.isAtom && y >= r.top - 10 && y <= r.top + 6 && ok(p)) found = p
+        // look inside lists, quotes … that contain the point
+        if (found === null && !n.isAtom && !n.isTextblock && y >= r.top - 6 && y <= r.bottom + 6) visit(n, p + 1)
+      }
+      prev = { n, p, r }
+    })
+  }
+  visit(doc, 0)
+  return found
+}
+
+const GapWrite = Extension.create({
+  name: 'gapWrite',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        view(view) {
+          const mine = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('.ProseMirror') === view.dom
+          const down = (e: MouseEvent) => {
+            if (!view.editable || e.button !== 0 || !mine(e.target)) return
+            const p = gapAt(view, e.clientX, e.clientY)
+            if (p === null) return
+            e.preventDefault()
+            e.stopPropagation()
+            const tr = view.state.tr.insert(p, view.state.schema.nodes.paragraph.create())
+            tr.setSelection(TextSelection.create(tr.doc, p + 1))
+            view.dispatch(tr.scrollIntoView())
+            view.focus()
+          }
+          const over = (e: MouseEvent) => {
+            const on = view.editable && mine(e.target) && gapAt(view, e.clientX, e.clientY) !== null
+            view.dom.classList.toggle('gaphint', on)
+          }
+          view.dom.addEventListener('mousedown', down, true)
+          view.dom.addEventListener('mousemove', over)
+          return {
+            destroy() {
+              view.dom.removeEventListener('mousedown', down, true)
+              view.dom.removeEventListener('mousemove', over)
+            },
+          }
+        },
+        props: {
+          handleKeyDown(view, e) {
+            const sel = view.state.selection
+            if (e.key !== 'Enter' || !(sel instanceof NodeSelection) || !sel.node.isBlock) return false
+            const p = sel.to
+            const $p = view.state.doc.resolve(p)
+            if (!$p.parent.canReplaceWith($p.index(), $p.index(), view.state.schema.nodes.paragraph)) return false
+            const tr = view.state.tr.insert(p, view.state.schema.nodes.paragraph.create())
+            tr.setSelection(TextSelection.create(tr.doc, p + 1))
+            view.dispatch(tr.scrollIntoView())
+            return true
+          },
+        },
+      }),
+    ]
+  },
+})
+
 export function buildExtensions(hooks: () => EdHooks | null, placeholder: () => string) {
   return [
     StarterKit.configure({
@@ -521,5 +613,6 @@ export function buildExtensions(hooks: () => EdHooks | null, placeholder: () => 
     EmbedBlock,
     Attachment,
     RawBlock,
+    GapWrite,
   ]
 }
