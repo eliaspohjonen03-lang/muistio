@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { G } from '../../src/state/graph'
 import type { Graph, GPage } from '../../src/api'
-import { radial } from '../../src/map/layout'
+import { radial, branchSizes, lineWidth, branchScope } from '../../src/map/layout'
 import { applyFilter, hiddenUnder, normFilter } from '../../src/map/filter'
 
 function graph(tree: Record<string, string[]>, top: string[]): G {
@@ -79,5 +79,37 @@ describe('map filters', () => {
     expect([...applyFilter(g, all, normFilter({ branches: ['H'] }), null)].sort()).toEqual(['H', 'H1', 'H2'])
     g.p('a')!.tags = ['kurssi']
     expect([...applyFilter(g, all, normFilter({ tags: ['kurssi'] }), null)].sort()).toEqual(['K', 'K2', 'K21', 'a'])
+  })
+})
+
+describe('line widths by branch size', () => {
+  it('counts each primary subtree, the page itself included', () => {
+    const { n, max } = branchSizes(g, null)
+    expect(n.get('F')).toBe(21)
+    expect(n.get('K')).toBe(13)
+    expect(n.get('K21')).toBe(5)
+    expect(n.get('a')).toBe(1)
+    expect(n.get('N')).toBe(1)
+    expect(max).toBe(21)
+  })
+  it('survives a cycle', () => {
+    const c = graph({ A: ['B'], B: ['C'], C: ['A'] }, ['A'])
+    const { n } = branchSizes(c, null)
+    expect(n.get('A')).toBe(3)
+  })
+  it('in a branch view the largest child branch of the root is the maximum', () => {
+    const s = branchScope(g, 'K', new Map(), false)
+    const { n, max } = branchSizes(g, s)
+    expect(n.get('K')).toBe(13)
+    expect(max).toBe(10) // K2: itself + K21 (5) + K22 (4)
+  })
+  it('width goes from the minimum (one page) to the maximum (largest branch) by square root', () => {
+    expect(lineWidth(1, 21)).toBe(1)
+    expect(lineWidth(21, 21)).toBeCloseTo(12)
+    expect(lineWidth(5, 1)).toBe(1)
+    const mid = lineWidth(6, 21)
+    expect(mid).toBeGreaterThan(1)
+    expect(mid).toBeLessThan(12)
+    expect(lineWidth(4, 16)).toBeCloseTo(1 + (11 * 1) / 3)
   })
 })

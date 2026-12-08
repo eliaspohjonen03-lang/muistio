@@ -452,3 +452,41 @@ export function branchRadial(g: G, s: Scope, back: Map<string, string[]>, only?:
   }
   return pos
 }
+
+/**
+ * Branch sizes for the line widths: for every page, how many pages its primary subtree holds (itself included),
+ * and the largest first-level branch (top-level pages, or in a branch view the branch root's children).
+ * Hidden pages count too, so a filter does not change the widths. One pass; cycles are cut.
+ */
+export function branchSizes(g: G, scope: Scope | null): { n: Map<string, number>; max: number } {
+  const kidsOf = (id: string) => (scope ? scope.kids.get(id) ?? [] : primaryKids(g, id))
+  const roots = scope ? [scope.root] : g.top()
+  const n = new Map<string, number>()
+  const seen = new Set<string>()
+  // iterative post-order: a page is summed after all its children
+  const stack: [string, boolean][] = []
+  for (const r of roots) if (!seen.has(r)) (seen.add(r), stack.push([r, false]))
+  while (stack.length) {
+    const [id, done] = stack.pop()!
+    if (done) {
+      let s = 1
+      for (const k of kidsOf(id)) s += n.get(k) ?? 0
+      n.set(id, s)
+      continue
+    }
+    stack.push([id, true])
+    for (const k of kidsOf(id)) if (!seen.has(k)) (seen.add(k), stack.push([k, false]))
+  }
+  let max = 1
+  for (const k of scope ? kidsOf(scope.root) : roots) max = Math.max(max, n.get(k) ?? 1)
+  return { n, max }
+}
+
+export const LINE_MIN = 1
+export const LINE_MAX = 12
+
+/** Width (screen px) of a hierarchy line down to a branch of `n` pages; `max` is the largest first-level branch. */
+export function lineWidth(n: number, max: number, wmax = LINE_MAX, wmin = LINE_MIN): number {
+  if (max <= 1 || n <= 1) return wmin
+  return wmin + ((wmax - wmin) * (Math.sqrt(Math.min(n, max)) - 1)) / (Math.sqrt(max) - 1)
+}

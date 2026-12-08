@@ -199,7 +199,7 @@
     "zoomOut": "Zoom out",
     "center": "Center",
     "relayout": "Rearrange",
-    "legendChild": "subpage (hierarchy)",
+    "legendChild": "subpage (hierarchy) – the thicker the line, the bigger the branch",
     "legendShared": "same subpage also on another page",
     "legendLink": "reference – faint, highlighted when you point at or select a page",
     "dragHint": "Drag pages where you want them.",

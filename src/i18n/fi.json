@@ -75,7 +75,7 @@
     "modes": "Kartan tila", "tree": "Hierarkia", "both": "Molemmat", "net": "Verkko", "free": "Oma", "withBranch": "Haara mukana",
     "reset": "Palauta", "lines": "Näytettävät viivat", "lineH": "Hierarkia", "lineS": "Myös toisella sivulla", "lineL": "Viittaukset",
     "newPage": "+ Uusi sivu", "zoomIn": "Lähennä", "zoomOut": "Loitonna", "center": "Keskitä", "relayout": "Järjestä uudelleen",
-    "legendChild": "alaosio (hierarkia)", "legendShared": "sama alaosio myös toisella sivulla",
+    "legendChild": "alaosio (hierarkia) – mitä paksumpi viiva, sitä isompi haara", "legendShared": "sama alaosio myös toisella sivulla",
     "legendLink": "viittaus – himmeä, korostuu kun osoitat tai valitset sivun", "dragHint": "Vedä sivuja haluamiisi paikkoihin.",
     "root": "ylin taso", "counts": "{c} alaosiota · {p} yläsivua · {o} viittausta ulos · {i} sisään", "near": "Hae lähiympäristö",
     "cluster": "{n} sivua – avaa klikkaamalla", "large": "Suuri aineisto: näytetään ylimmät tasot ja valitun sivun lähiympäristö.",

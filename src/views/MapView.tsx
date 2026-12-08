@@ -6,7 +6,7 @@ import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
 import { api } from '../api'
 import { openOnly, setSettings, createFromDialog, newPageDialog } from '../state/actions'
-import { radial, network, placeNew, primaryKids, branchScope, branchRadial, segCross, type Pos } from '../map/layout'
+import { radial, network, placeNew, primaryKids, branchScope, branchRadial, segCross, branchSizes, lineWidth, LINE_MAX, LINE_MIN, type Pos } from '../map/layout'
 import { normFilter, applyFilter, hiddenUnder, shapeKey, activeCount, allTags, chainOf, type MapFilter } from '../map/filter'
 import { mapFlags, fullPane, closeDeskPane, setDesk } from '../state/desk'
 import { Icon } from '../components/Icon'
@@ -129,6 +129,8 @@ export default function MapView() {
   }, [large, all, g, expanded, sel, back, scope])
   const visible = useMemo(() => applyFilter(g, base, filter, scope), [g, base, filter, scope])
   const parOf = (id: string) => (scope ? scope.parent.get(id) ?? null : g.primary(id))
+  // pages in each primary branch: the hierarchy lines are as thick as the branch below them is big
+  const sizes = useMemo(() => branchSizes(g, scope), [g, scope])
 
   // highlighted pages: matches of "Find on map" and recently modified pages; the others go dim
   const spot = useMemo(() => {
@@ -351,23 +353,21 @@ export default function MapView() {
     const onScreen = (p: [number, number], m = 60) => p[0] > -m && p[0] < w + m && p[1] > -m && p[1] < h + m
     const glow = dark && ids.length < 2500
 
-    // hierarchy lines (primary): solid, branch colour, thicker near the root
-    // in a branch, depths count from the branch and each page hangs under its parent nearest the branch root
+    // hierarchy lines (primary): solid, branch colour, as thick as the branch below them is big
+    // (square root of its page count, from LINE_MIN for one page to LINE_MAX for the largest first-level branch).
+    // In a branch, counts and parents come from the branch. Widths are screen pixels; when zoomed far out the
+    // maximum shrinks so that the thick lines do not cover the pages and their names.
     const dep = (id: string) => (scope ? (scope.depth.get(id) ?? 3) : g.depth(id))
     if (tree) {
+      const z = cam.current.z
+      const wmax = LINE_MIN + (LINE_MAX - LINE_MIN) * Math.min(1, Math.max(0.3, Math.sqrt(z)))
+      const width = (id: string) => lineWidth(sizes.n.get(id) ?? 1, sizes.max, wmax)
+      const lines: { a: [number, number]; b: [number, number]; id: string; w: number; hi: boolean; alpha: number }[] = []
       if (mode !== 'free' && !scope) {
         for (const tp of g.top()) {
           if (!pos[tp]) continue
-          const a = S(ROOT)
-          const b = S(tp)
           const hi = pathEdges.has(ROOT + '>' + tp)
-          ctx.globalAlpha = focus && !hi ? 0.18 : 0.9
-          ctx.strokeStyle = g.color(tp)
-          ctx.lineWidth = (hi ? 2 : 1) * 3.5
-          ctx.beginPath()
-          ctx.moveTo(a[0], a[1])
-          ctx.lineTo(b[0], b[1])
-          ctx.stroke()
+          lines.push({ a: S(ROOT), b: S(tp), id: tp, w: width(tp), hi, alpha: focus && !hi ? 0.18 : 0.9 })
         }
       }
       for (const id of ids) {
@@ -376,18 +376,24 @@ export default function MapView() {
         const a = S(par)
         const b = S(id)
         if (!onScreen(a, 2000) && !onScreen(b, 2000)) continue
-        const d = dep(id)
         const hi = pathEdges.has(par + '>' + id)
-        ctx.globalAlpha = focus && !hi ? 0.15 : faded(id) ? 0.2 : 0.85
-        ctx.strokeStyle = g.color(id)
-        ctx.lineWidth = Math.max(1, 3.2 - d * 0.7) * (hi ? 2 : 1)
-        if (glow && hi) (ctx.shadowBlur = 10), (ctx.shadowColor = g.color(id))
+        lines.push({ a, b, id, w: width(id), hi, alpha: focus && !hi ? 0.15 : faded(id) ? 0.2 : 0.85 })
+      }
+      // thickest first, so that the thin ones stay visible on top
+      lines.sort((x, y) => y.w - x.w)
+      ctx.lineCap = 'round'
+      for (const l of lines) {
+        ctx.globalAlpha = l.alpha
+        ctx.strokeStyle = g.color(l.id)
+        ctx.lineWidth = l.w * (l.hi ? 2 : 1)
+        if (glow && l.hi) (ctx.shadowBlur = 10), (ctx.shadowColor = g.color(l.id))
         ctx.beginPath()
-        ctx.moveTo(a[0], a[1])
-        ctx.lineTo(b[0], b[1])
+        ctx.moveTo(l.a[0], l.a[1])
+        ctx.lineTo(l.b[0], l.b[1])
         ctx.stroke()
         ctx.shadowBlur = 0
       }
+      ctx.lineCap = 'butt'
     }
     // same subpage on another page: dotted
     if (shared) {
@@ -1215,7 +1221,8 @@ export default function MapView() {
           </button>
           {show.tree && (
             <div>
-              <i style={{ borderTop: `3px solid ${colors.branch[0]}` }} />
+              <i style={{ width: 12, marginRight: 3, borderTop: `1px solid ${colors.branch[0]}` }} />
+              <i style={{ width: 16, borderTop: `6px solid ${colors.branch[0]}`, borderRadius: 3 }} />
               {t('map.legendChild')}
             </div>
           )}
