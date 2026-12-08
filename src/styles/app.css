@@ -527,3 +527,6 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 
 /* the keyboard's place between two subpages: a clear full-width line (typing there starts a new line) */
 .ProseMirror-gapcursor:after { width: 100%; border-top: 2px solid var(--link); top: -2px; }
+/* renaming a subpage in its header: the outer editor has the subpage block selected (hidden selection), keep the caret and highlight */
+.ProseMirror-hideselection .subt-ed, .ProseMirror-hideselection .subt-ed * { caret-color: var(--ink); }
+.ProseMirror-hideselection .subt-ed::selection, .ProseMirror-hideselection .subt-ed *::selection { background: color-mix(in srgb, var(--link) 35%, transparent); }
