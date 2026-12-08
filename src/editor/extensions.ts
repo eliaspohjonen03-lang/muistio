@@ -130,7 +130,30 @@ const ListIndent = Extension.create({
       ed.commands.liftListItem(item)
       return true
     }
+    // Backspace on an empty bullet removes just that bullet and continues at the end of the line above
+    // (by default it would move the bullet outwards, taking the bullets after it along)
+    const dropEmpty = (ed: Editor) => {
+      const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
+      const sel = ed.state.selection
+      if (!item || !sel.empty) return false
+      const $f = sel.$from
+      if ($f.depth < 3 || $f.parent.content.size || !$f.parent.isTextblock) return false
+      const li = $f.node($f.depth - 1)
+      if (li.type.name !== item || li.childCount !== 1) return false
+      const list = $f.node($f.depth - 2)
+      const only = list.childCount === 1
+      const from = only ? $f.before($f.depth - 2) : $f.before($f.depth - 1)
+      const to = only ? $f.after($f.depth - 2) : $f.after($f.depth - 1)
+      const prev = Selection.findFrom(ed.state.doc.resolve(from), -1, true)
+      if (!prev) return false
+      return ed.commands.command(({ tr }) => {
+        tr.delete(from, to)
+        tr.setSelection(TextSelection.create(tr.doc, prev.head))
+        return true
+      })
+    }
     return {
+      Backspace: ({ editor }) => dropEmpty(editor),
       Tab: ({ editor }) => sink(editor),
       'Shift-Tab': ({ editor }) => lift(editor),
     }
