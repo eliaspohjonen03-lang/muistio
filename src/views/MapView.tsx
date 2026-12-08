@@ -66,7 +66,9 @@ export default function MapView() {
   const [panel, setPanel] = useState(false)
   const [knife, setKnife] = useState(false)
   const [tplName, setTplName] = useState('')
-  const knifeLine = useRef<null | { a: [number, number]; b: [number, number] }>(null)
+  const knifeLine = useRef<null | [number, number][]>(null)
+  /** the "+n" bubbles as drawn last (screen space), for clicks */
+  const badges = useRef<{ id: string; x: number; y: number; w: number; h: number }[]>([])
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [withBranch, setWithBranch] = useState(true)
@@ -299,6 +301,7 @@ export default function MapView() {
     const ctx = cv.getContext('2d')!
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, w, h)
+    badges.current = []
     const css = getComputedStyle(cv)
     const ink = css.getPropertyValue('--ink').trim() || '#222'
     const mut = css.getPropertyValue('--mut').trim() || '#888'
@@ -524,6 +527,7 @@ export default function MapView() {
         const label = '+' + cl
         ctx.font = `700 11px ${fontFam}`
         const tw = ctx.measureText(label).width + 12
+        badges.current.push({ id, x: bx, y: by, w: tw, h: 18 })
         ctx.beginPath()
         ctx.roundRect(bx, by, tw, 18, 9)
         ctx.fill()
@@ -588,6 +592,7 @@ export default function MapView() {
     }
     // nodes are obstacles too, so that a label never sits on another page's dot
     for (const L of labs) take([L.p[0] - L.r - 1, L.p[1] - L.r - 1, 2 * L.r + 2, 2 * L.r + 2])
+    for (const b of badges.current) take([b.x, b.y, b.w, b.h])
     for (const L of labs) {
       ctx.font = L.font
       const tw = ctx.measureText(L.text).width
@@ -617,19 +622,23 @@ export default function MapView() {
     }
     // the knife's line while it is drawn
     const kl = knifeLine.current
-    if (kl) {
+    if (kl && kl.length) {
       ctx.globalAlpha = 1
       ctx.strokeStyle = colors.link
-      ctx.lineWidth = 2
+      ctx.lineWidth = 2.5
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
       ctx.setLineDash([8, 6])
       ctx.beginPath()
-      ctx.moveTo(kl.a[0], kl.a[1])
-      ctx.lineTo(kl.b[0], kl.b[1])
+      ctx.moveTo(kl[0][0], kl[0][1])
+      for (const q of kl) ctx.lineTo(q[0], q[1])
       ctx.stroke()
       ctx.setLineDash([])
+      ctx.lineCap = 'butt'
+      const e = kl[kl.length - 1]
       ctx.font = `16px ${fontFam}`
       ctx.fillStyle = colors.link
-      ctx.fillText('✂', kl.b[0] + 6, kl.b[1] - 10)
+      ctx.fillText('✂', e[0] + 6, e[1] - 10)
     }
     ctx.globalAlpha = 1
   }
@@ -715,7 +724,7 @@ export default function MapView() {
       return
     }
     if (knife) {
-      knifeLine.current = { a: [x, y], b: [x, y] }
+      knifeLine.current = [[x, y]]
       drag.current = null
       return
     }
@@ -730,14 +739,16 @@ export default function MapView() {
   const onMove = (e: React.PointerEvent) => {
     const [x, y] = local(e)
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, [x, y])
-    if (knifeLine.current) {
-      knifeLine.current.b = [x, y]
+    const kp = knifeLine.current
+    if (kp) {
+      const last = kp[kp.length - 1]
+      if (Math.hypot(x - last[0], y - last[1]) > 3) kp.push([x, y])
       redraw()
       return
     }
     const d = drag.current
     if (!d) {
-      const id = hit(x, y)
+      const id = hit(x, y) ?? badgeAt(x, y)
       if (id !== hover) setHover(id)
       setTip(id ? { x: x + 14, y: y + 12, text: g.title(id) } : null)
       return
@@ -772,9 +783,9 @@ export default function MapView() {
   const onUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId)
     if (knifeLine.current) {
-      const { a, b } = knifeLine.current
+      const path = knifeLine.current
       knifeLine.current = null
-      cutAcross(a, b)
+      cutAcross(path)
       redraw()
       return
     }
@@ -791,6 +802,11 @@ export default function MapView() {
     }
     if (d.moved) return
     const [x, y] = local(e)
+    const bd = badgeAt(x, y)
+    if (bd && !mapPick) {
+      openBadge(bd)
+      return
+    }
     const id = hit(x, y)
     if (mapPick) {
       if (id) {
@@ -824,8 +840,22 @@ export default function MapView() {
   })
 
   /** The knife: every hierarchy line the stroke crosses hides the branch below the crossing. */
-  const cutAcross = (a: [number, number], b: [number, number]) => {
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 6 || !show.tree) return
+  const badgeAt = (x: number, y: number) => badges.current.find((b) => x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3)?.id ?? null
+  /** "+n" clicked: the hidden pages under that page come back (knife cuts below it are undone, levels and tags let its branch through) */
+  const openBadge = (id: string) => {
+    if (large && !scope && !filter.cut.length && !filter.level && !filter.tags.length) {
+      setExpanded((s) => new Set([...s, id]))
+      return
+    }
+    const cut = filter.cut.filter((c) => c !== id && !chainOf(g, c, scope).includes(id))
+    const open = filter.level || filter.tags.length ? [...new Set([...filter.open, id])] : filter.open
+    setFilter({ cut, open })
+    if (large) setExpanded((s) => new Set([...s, id]))
+  }
+  const cutAcross = (path: [number, number][]) => {
+    if (path.length < 2 || !show.tree) return
+    const segs: [[number, number], [number, number]][] = []
+    for (let i = 1; i < path.length; i++) segs.push([path[i - 1], path[i]])
     const hitIds: string[] = []
     for (const id of Object.keys(pos)) {
       if (!visible.has(id)) continue
@@ -833,7 +863,9 @@ export default function MapView() {
       let from: [number, number] | null = null
       if (par && visible.has(par) && pos[par]) from = toScreen(pos[par])
       else if (!par && !scope && mode !== 'free' && mode !== 'net') from = toScreen([0, 0])
-      if (from && segCross(a, b, from, toScreen(pos[id]))) hitIds.push(id)
+      if (!from) continue
+      const to = toScreen(pos[id])
+      if (segs.some(([a, b]) => segCross(a, b, from!, to))) hitIds.push(id)
     }
     if (!hitIds.length) return
     // keep only the highest cut of each branch
@@ -1047,11 +1079,11 @@ export default function MapView() {
             <label className="mfl">{t('map.level')}</label>
             <div className="seg">
               {[1, 2, 3, 4].map((n) => (
-                <button key={n} aria-pressed={filter.level === n} onClick={() => setFilter({ level: n })}>
+                <button key={n} aria-pressed={filter.level === n} onClick={() => setFilter({ level: n, open: [] })}>
                   {n === 1 ? '1' : '1–' + n}
                 </button>
               ))}
-              <button aria-pressed={!filter.level} onClick={() => setFilter({ level: null })}>
+              <button aria-pressed={!filter.level} onClick={() => setFilter({ level: null, open: [] })}>
                 {t('map.levelAll')}
               </button>
             </div>

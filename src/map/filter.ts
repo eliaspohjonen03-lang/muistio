@@ -14,6 +14,8 @@ export interface MapFilter {
   days: number | null
   /** pages cut off with the knife: each one and everything under it is hidden */
   cut: string[]
+  /** pages whose branch was opened from its "+n" bubble: levels and tags do not hide anything under them */
+  open: string[]
   /** hide kinds of lines */
   hide: { tree: boolean; shared: boolean; refs: boolean }
 }
@@ -23,7 +25,7 @@ export interface MapTemplate {
   f: MapFilter
 }
 
-export const NO_FILTER: MapFilter = { level: null, branches: [], tags: [], days: null, cut: [], hide: { tree: false, shared: false, refs: false } }
+export const NO_FILTER: MapFilter = { level: null, branches: [], tags: [], days: null, cut: [], open: [], hide: { tree: false, shared: false, refs: false } }
 
 export function normFilter(f: Partial<MapFilter> | null | undefined): MapFilter {
   return { ...NO_FILTER, ...(f ?? {}), hide: { ...NO_FILTER.hide, ...(f?.hide ?? {}) } }
@@ -51,6 +53,7 @@ export function applyFilter(g: G, base: Set<string>, f: MapFilter, scope: Scope 
   if (!f.level && !f.branches.length && !f.tags.length && !f.cut.length) return base
   const cut = new Set(f.cut)
   const branches = new Set(f.branches)
+  const opened = new Set(f.open)
   let tagged: Set<string> | null = null
   if (f.tags.length) {
     tagged = new Set()
@@ -72,9 +75,16 @@ export function applyFilter(g: G, base: Set<string>, f: MapFilter, scope: Scope 
     }
     const chain = chainOf(g, id, scope)
     if (chain.some((a) => cut.has(a))) continue
-    if (f.level && chain.length >= f.level) continue
+    // (only when the opened page itself is shown; an opened page under another opened one counts too)
+    let isOpen = false
+    if (opened.size)
+      for (let i = 0; i < chain.length; i++) {
+        if (f.level && i >= f.level && !isOpen) break
+        if (opened.has(chain[i])) isOpen = true
+      }
+    if (f.level && chain.length >= f.level && !isOpen) continue
     if (!scope && branches.size && !branches.has(chain[0] ?? id)) continue
-    if (tagged && !tagged.has(id)) continue
+    if (tagged && !tagged.has(id) && !isOpen) continue
     out.add(id)
   }
   return out

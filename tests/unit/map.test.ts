@@ -68,6 +68,13 @@ describe('map filters', () => {
     expect(s.has('K1')).toBe(true)
     expect(hiddenUnder(g, s, null, g.top()).get('K')).toBe(10)
   })
+  it('an opened branch is not hidden by the level filter', () => {
+    const s = applyFilter(g, all, normFilter({ level: 2, open: ['K2'] }), null)
+    expect(s.has('K21')).toBe(true)
+    expect(s.has('a')).toBe(true)
+    expect(s.has('F0')).toBe(true)
+    expect(applyFilter(g, all, normFilter({ level: 1, open: ['K2'] }), null).has('K21')).toBe(false)
+  })
   it('branches and tags', () => {
     expect([...applyFilter(g, all, normFilter({ branches: ['H'] }), null)].sort()).toEqual(['H', 'H1', 'H2'])
     g.p('a')!.tags = ['kurssi']
