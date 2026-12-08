@@ -95,6 +95,30 @@ cargo run -p muistikartta-devserver -- --data ./tmp/bench/data --vault ./tmp/ben
 
 Kaikki testi- ja esimerkkiaineisto on keksittyä tai generoitua.
 
+### Selaindemo yhtenä HTML-tiedostona
+
+`npm run build:demo` tekee tiedoston `dist-demo/mind-bank-demo.html` (noin 8 Mt). Sen voi lähettää sähköpostilla, ja se aukeaa suoraan levyltä selaimessa ilman asennusta tai verkkoyhteyttä. Demo käyttää samaa käyttöliittymää ja samaa Rust-ydintä kuin sovellus. Ydin on käännetty WebAssemblyksi (`crates/demo-wasm`), ja se pyörii sivun sisällä muistissa olevan tiedostojärjestelmän päällä. Demo aloittaa esimerkkikansiosta ja tallentaa muutokset selaimen IndexedDB:hen. Kun osoitteen perään lisää `#reset`, demo aloittaa alusta.
+
+Erot sovellukseen: kansiota ei voi valita levyltä, päivitystarkistusta ei ole, ja Excalidraw-piirrosten Mermaid-tuonti on jätetty pois koon takia. Piirrosten fontit haetaan verkosta, jos sellainen on käytettävissä.
+
+Käännös tarvitsee WASI-kohteen ja C-kääntäjän SQLitelle:
+
+```bash
+rustup target add wasm32-wasip1
+```
+
+```bash
+sudo apt-get install clang llvm wasi-libc libclang-rt-18-dev-wasm32
+```
+
+Muualla kuin Debianissa tai Ubuntussa voi käyttää wasi-sdk:ta: `WASI_SYSROOT=<wasi-sdk>/share/wasi-sysroot npm run build:demo`.
+
+Samat e2e-testit voi ajaa demoa vastaan:
+
+```bash
+npx playwright test -c playwright.demo.config.ts --trace off
+```
+
 ## Julkaisu
 
 Julkaisu tehdään GitHub Actionsilla (`.github/workflows/release.yml`). Kun versiotagi pushataan, työnkulku rakentaa Windows-asennusohjelman ja päivitystiedostot (`latest.json` ja allekirjoitukset) ja julkaisee ne GitHub Releaseen. Tagin versio kirjoitetaan `tauri.conf.json`- ja `package.json`-tiedostoihin.

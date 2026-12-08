@@ -1,8 +1,15 @@
 // The only way the UI reaches the core. In the app this is Tauri's IPC;
 // in a plain browser (development and e2e tests) it is the devserver's HTTP
-// bridge, which runs exactly the same Rust command dispatcher.
+// bridge, which runs exactly the same Rust command dispatcher. In the
+// single-file demo (src/demo) the same core runs in the page as WebAssembly.
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+interface DemoCore {
+  call(cmd: string, args: Record<string, unknown>): { ok?: any; err?: string }
+  asset(pageId: string, rel: string): { mime: string; data: Uint8Array } | null
+}
+const demo = (): DemoCore | undefined => (typeof window !== 'undefined' ? (window as any).__MB_DEMO__ : undefined)
 
 function devBase(): string {
   const env = (import.meta as any).env?.VITE_API as string | undefined
@@ -15,6 +22,13 @@ function devBase(): string {
 export class ApiError extends Error {}
 
 export async function call<T = any>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  const d = demo()
+  if (d) {
+    const j = d.call(cmd, args)
+    if ('err' in j) throw new ApiError(String(j.err))
+    if (cmd === 'attachment_write' || cmd === 'attachment_add') dropAssetUrls(String(args.id))
+    return j.ok as T
+  }
   if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core')
     try {
@@ -36,6 +50,7 @@ let started = false
 function startEvents() {
   if (started) return
   started = true
+  if (demo()) return // nothing else writes to the demo's vault
   if (isTauri) {
     import('@tauri-apps/api/event').then(({ listen }) => listen('core-event', (e) => listeners.forEach((l) => l(e.payload))))
     return
@@ -65,6 +80,7 @@ export function onCoreEvent(l: Listener): () => void {
 
 /** URL of an attachment of a page. `rel` is the path written in the page. */
 export function assetUrl(pageId: string, rel: string): string {
+  if (demo()) return demoAssetUrl(pageId, rel)
   const p = `${encodeURIComponent(pageId)}/${rel.split('/').map(encodeURIComponent).join('/')}`
   if (isTauri) {
     const ua = navigator.userAgent
@@ -72,4 +88,36 @@ export function assetUrl(pageId: string, rel: string): string {
     return /Windows|Android/i.test(ua) ? `http://mkasset.localhost/${p}` : `mkasset://localhost/${p}`
   }
   return `${devBase()}/asset/${p}`
+}
+
+/** `url` of an attachment that has changed since the page was drawn. */
+export function freshAssetUrl(url: string, ver: number): string {
+  const key = demoUrlKeys.get(url)
+  if (key) {
+    const [pageId, rel] = key
+    return demoAssetUrl(pageId, rel)
+  }
+  return `${url}?v=${ver}`
+}
+
+// Demo: attachments are read from the in-page core into blob: URLs.
+const demoUrls = new Map<string, string>()
+const demoUrlKeys = new Map<string, [string, string]>()
+
+function demoAssetUrl(pageId: string, rel: string): string {
+  const k = pageId + '\n' + rel
+  const have = demoUrls.get(k)
+  if (have) return have
+  const a = demo()!.asset(pageId, rel)
+  const url = a ? URL.createObjectURL(new Blob([a.data as BlobPart], { type: a.mime })) : 'data:,'
+  if (a) {
+    demoUrls.set(k, url)
+    demoUrlKeys.set(url, [pageId, rel])
+  }
+  return url
+}
+
+/** After an attachment of the page changes; old URLs stay valid for what is on screen. */
+function dropAssetUrls(pageId: string) {
+  for (const k of [...demoUrls.keys()]) if (k.startsWith(pageId + '\n')) demoUrls.delete(k)
 }

@@ -9,6 +9,7 @@
     "dev:server": "cargo run -p muistikartta-devserver -- --data ./tmp/dev-data --vault ./example-vault --example",
     "prebuild": "node scripts/copy-assets.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "node scripts/build-demo.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@playwright/test": "1.63.0",
     "@tauri-apps/cli": "^2.9.0",
     "@types/diff": "^7.0.2",
@@ -46,6 +48,7 @@
     "@vitejs/plugin-react": "^5.1.0",
     "typescript": "^5.9.3",
     "vite": "^7.2.0",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^4.0.0"
   }
 }

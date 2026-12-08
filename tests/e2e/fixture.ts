@@ -2,7 +2,18 @@ import { test as base, expect, type Page } from '@playwright/test'
 
 const API = 'http://127.0.0.1:1421/api/'
 
+// MB_DEMO=<path of dist-demo/mind-bank-demo.html> runs the same tests against
+// the single-file demo (playwright.demo.config.ts): the core then lives in
+// the page, so commands go through it.
+const DEMO = process.env.MB_DEMO
+let demoPage: Page | null = null
+
 export async function call<T = any>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (DEMO) {
+    const j = await demoPage!.evaluate(([c, a]) => (window as any).__MB_DEMO__.call(c, a), [cmd, args] as const)
+    if (j.err) throw new Error(j.err)
+    return j.ok as T
+  }
   const r = await fetch(API + cmd, { method: 'POST', body: JSON.stringify(args), headers: { 'content-type': 'application/json' } })
   const j = await r.json()
   if (j.err) throw new Error(j.err)
@@ -26,6 +37,18 @@ let n = 0
 /** Every test gets a fresh invented example vault. */
 export const test = base.extend<{ app: Page }>({
   app: async ({ page }, use) => {
+    if (DEMO) {
+      // a new browser context per test, so the demo starts from the example
+      demoPage = page
+      await page.addInitScript(() => ((window as any).__mkE2E = true))
+      await page.goto('file://' + DEMO)
+      await expect(page.locator('.dside, [data-tab=pages]').first()).toBeVisible()
+      await call('settings_set', { patch: { theme: 'light', lang: 'en', recent: [], mapMode: null } })
+      await page.reload()
+      await expect(page.locator('.dside, [data-tab=pages]').first()).toBeVisible()
+      await use(page)
+      return
+    }
     const dir = `tmp/e2e/vault-${process.pid}-${Date.now()}-${n++}`
     await call('vault_create_example', { path: dir })
     await call('settings_set', { patch: { theme: 'light', lang: 'en', recent: [], mapMode: null } })

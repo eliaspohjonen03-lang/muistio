@@ -1,5 +1,5 @@
 import { call } from './transport'
-export { onCoreEvent, assetUrl, isTauri, ApiError } from './transport'
+export { onCoreEvent, assetUrl, freshAssetUrl, isTauri, ApiError } from './transport'
 
 export interface GPage {
   title: string

@@ -1,17 +1,31 @@
 //! Folder watching. Events that arrive within ~1 s of each other are handled
 //! as one batch so that folder moves and copies are seen as a whole.
 
-use notify::{RecursiveMode, Watcher};
 use std::path::Path;
-use std::sync::mpsc;
 use std::time::Duration;
+
+#[cfg(not(target_os = "wasi"))]
+use notify::{RecursiveMode, Watcher};
+#[cfg(not(target_os = "wasi"))]
+use std::sync::mpsc;
 
 pub const BATCH: Duration = Duration::from_millis(1000);
 
+#[cfg(not(target_os = "wasi"))]
 pub struct WatchHandle {
     _w: notify::RecommendedWatcher,
 }
 
+/// The browser demo (WASI) has no other writers to the vault, so nothing is watched.
+#[cfg(target_os = "wasi")]
+pub struct WatchHandle;
+
+#[cfg(target_os = "wasi")]
+pub fn watch(_root: &Path, _on_batch: impl Fn() + Send + 'static) -> Result<WatchHandle, ()> {
+    Err(())
+}
+
+#[cfg(not(target_os = "wasi"))]
 /// Calls `on_batch` (on a background thread) after a quiet period following
 /// changes in `root`. Changes inside `.muistikartta` are ignored.
 pub fn watch(root: &Path, on_batch: impl Fn() + Send + 'static) -> notify::Result<WatchHandle> {
