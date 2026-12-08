@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react'
 import { useT } from '../i18n'
 import { useActive } from './registry'
-import { setListType, fixNested } from './extensions'
+import { setListType, fixNested, joinPrevList } from './extensions'
 
 /** The fixed formatting row shown at the top of a pane while its page is edited. */
 export function Toolbar({ paneKey }: { paneKey: number }) {
@@ -53,7 +53,7 @@ export function Toolbar({ paneKey }: { paneKey: number }) {
           k="toolbar.indent"
           label="⇥"
           run={() => {
-            if (c().sinkListItem(item).run()) fixNested(ed)
+            if (c().sinkListItem(item).run() || (joinPrevList(ed, item) && c().sinkListItem(item).run())) fixNested(ed)
           }}
         />
       </span>

@@ -89,6 +89,25 @@ const MkOrderedList = OrderedList.extend({
   },
 })
 
+/** Joins the list of the selection's first item to the list just before it, when the item is that list's first one. */
+export function joinPrevList(ed: Editor, item: string): boolean {
+  const { $from } = ed.state.selection
+  for (let d = $from.depth; d > 1; d--) {
+    if ($from.node(d).type.name !== item) continue
+    const ld = d - 1
+    if ($from.index(ld) !== 0) return false
+    const at = $from.before(ld)
+    const prev = ed.state.doc.resolve(at).nodeBefore
+    const list = $from.node(ld)
+    if (!prev || prev.type !== list.type) return false
+    return ed.commands.command(({ tr }) => {
+      tr.join(at)
+      return true
+    })
+  }
+  return false
+}
+
 /** Tab/Shift-Tab in lists with the numbering cycle 1. → a. → i. → 1. */
 const ListIndent = Extension.create({
   name: 'listIndent',
@@ -97,7 +116,11 @@ const ListIndent = Extension.create({
     const sink = (ed: Editor) => {
       const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
       if (!item) return false
-      if (!ed.commands.sinkListItem(item)) return true
+      if (!ed.commands.sinkListItem(item)) {
+        // the first item of a list right after another list (a blank line between them in the file):
+        // join the two lists, then indent under the last item of the list above
+        if (!joinPrevList(ed, item) || !ed.commands.sinkListItem(item)) return true
+      }
       fixNested(ed)
       return true
     }
