@@ -326,6 +326,40 @@ export async function movePage(id: string, from: string | null, to: string | nul
   }
 }
 
+/**
+ * Detaches a page from one parent. With no other parent it pops up to the top
+ * level (its subpages go with it); otherwise it stays in its other branch and
+ * only this hierarchy link goes.
+ */
+export async function detachPage(id: string, parent: string) {
+  const { flushAll } = await import('../editor/registry')
+  await flushAll()
+  const g = graph()
+  const others = g.parents(id).filter((p) => p !== parent)
+  const kids = g.kids(parent)
+  const i = kids.indexOf(id)
+  const before = i >= 0 ? kids[i + 1] ?? null : null
+  try {
+    if (others.length) await api.unembed(parent, id)
+    else await api.move(id, parent, null, null)
+    await reloadGraph()
+    toast(others.length ? t('pages.detachedLink', { name: g.title(parent) }) : t('pages.detachedTop', { name: g.title(id) }), {
+      label: t('common.undo'),
+      run: async () => {
+        try {
+          if (others.length) await api.attach(parent, id, before)
+          else await api.move(id, null, parent, before)
+          await reloadGraph()
+        } catch (e) {
+          errToast(e)
+        }
+      },
+    })
+  } catch (e) {
+    errToast(e)
+  }
+}
+
 /** Where a dragged page would land: the page under the pointer and the subpage to insert before. */
 export function dropTargetAt(x: number, y: number): { to: string | null; before: string | null } | null {
   const el = document.elementFromPoint(x, y) as HTMLElement | null

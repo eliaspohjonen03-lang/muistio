@@ -61,7 +61,7 @@
     "openBeside": "Open alongside",
     "toggle": "Expand or collapse",
     "drag": "Drag to another place",
-    "addSubTo": "+ Subpage in {name}", "addSub": "+ Subpage",
+    "addSubTo": "+ Subpage in {name}", "detach": "Detach from branch", "detachHint": "Detach from this branch – with no other parent the page moves to the top level", "detachedTop": "{name} moved to the top level", "detachedLink": "Link to {name} removed", "attachTo": "Add an existing page to {name}", "dropInto": "Drop as a subpage", "addSub": "+ Subpage",
     "attachExisting": "Add an existing page as a subpage",
     "inlineSubs": "Subpages mentioned in the text",
     "emptyHint": "Double-tap and write…",

@@ -511,3 +511,12 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .legend .legx { position: absolute; top: 6px; right: 6px; min-height: 24px; min-width: 24px; padding: 0 6px; border: 0; }
 .legbtn { position: absolute; left: 12px; bottom: 12px; z-index: 2; width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 700 15px var(--fb); cursor: pointer; box-shadow: 0 2px 8px #0002; }
 @media (max-width: 700px) { .legbtn { display: none; } }
+/* a subpage dragged onto another subpage becomes its subpage */
+.sub.dropin { outline: 2px dashed var(--link); outline-offset: 2px; border-radius: 8px; background: color-mix(in srgb, var(--link) 8%, transparent); }
+/* subpage rows stay on one line: a long name is shortened, the buttons keep their place */
+@media (min-width: 701px) {
+  .subh { flex-wrap: nowrap; }
+  .subh .subt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .subh .note-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 2; }
+  .subh .ib, .subh .grip, .subh .tg { flex: none; }
+}

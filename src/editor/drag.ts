@@ -12,6 +12,12 @@ export function setOutsideDrop(f: DropTarget | null) {
   outside = f
 }
 
+/** Handler for a drop onto another subpage: the dragged page becomes its subpage. */
+let into: ((id: string, fromPage: string | null, to: string) => Promise<void> | void) | null = null
+export function setIntoDrop(f: typeof into) {
+  into = f
+}
+
 export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: number, done: () => void) {
   e.preventDefault()
   e.stopPropagation()
@@ -21,6 +27,16 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
   Object.assign(line.style, { position: 'fixed', zIndex: '50', pointerEvents: 'none', margin: '0', display: 'none' })
   document.body.appendChild(line)
   let target: number | null = null
+  let intoId: string | null = null
+  let intoEl: HTMLElement | null = null
+  const hostEd = view.dom.closest('.ed[data-page]')
+  const setInto = (el: HTMLElement | null) => {
+    if (intoEl === el) return
+    intoEl?.classList.remove('dropin')
+    intoEl = el
+    intoId = el?.dataset.sub ?? null
+    el?.classList.add('dropin')
+  }
   const sx = e.clientX
   const sy = e.clientY
   let moved = false
@@ -40,8 +56,27 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
     if (!inside) {
       line.style.display = 'none'
       target = null
+      setInto(null)
       return
     }
+    // over another subpage: its header's middle, or anywhere inside an opened one, means "into"
+    const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+    const sub = under?.closest<HTMLElement>('.sub[data-sub]') ?? null
+    const self = view.nodeDOM(pos) as HTMLElement | null
+    if (sub && !sub.classList.contains('miss') && !(self && self.contains(sub))) {
+      const top = sub.parentElement?.closest('.ed[data-page]') === hostEd
+      const head = sub.querySelector<HTMLElement>(':scope > .subh')
+      const hr = head?.getBoundingClientRect()
+      const inHead = !!hr && ev.clientY >= hr.top && ev.clientY <= hr.bottom
+      const mid = !!hr && ev.clientY > hr.top + hr.height * 0.3 && ev.clientY < hr.bottom - hr.height * 0.3
+      if (!top || mid || !inHead) {
+        line.style.display = 'none'
+        target = null
+        setInto(sub)
+        return
+      }
+    }
+    setInto(null)
     const ks = tops()
     let idx = ks.length
     for (let i = 0; i < ks.length; i++) {
@@ -59,10 +94,19 @@ export function startBlockDrag(e: React.PointerEvent, editor: Editor, pos: numbe
     removeEventListener('pointermove', move)
     removeEventListener('pointercancel', up)
     line.remove()
+    const toSub = intoId
+    setInto(null)
     done()
     if (!moved) return
     const node = view.state.doc.nodeAt(pos)
     if (!node) return
+    if (toSub) {
+      if (toSub !== node.attrs.id && into) {
+        const from = (hostEd as HTMLElement | null)?.dataset.page ?? null
+        await into(node.attrs.id, from, toSub)
+      }
+      return
+    }
     if (target === null) {
       const from = (view.dom.closest('.ed') as HTMLElement | null)?.dataset.page ?? null
       if (outside) await outside(ev, node.attrs.id, from)

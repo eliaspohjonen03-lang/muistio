@@ -4,7 +4,7 @@ import { EdCtx } from './registry'
 import { useStore, setState } from '../state/store'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
-import { openFrom, updatePane, renamePage, newSubInPlace, openAllSubs } from '../state/actions'
+import { openFrom, updatePane, renamePage, newSubInPlace, openAllSubs, detachPage } from '../state/actions'
 import { assetUrl } from '../api'
 import { attachmentKind } from './markdown'
 import { PageEditor } from './PageEditor'
@@ -105,6 +105,11 @@ export function SubRow({ id, grip, label }: { id: string; grip?: React.ReactNode
         {known && live && !cyc && (
           <button className="ib" aria-label={t('pages.addSubHere')} title={t('pages.addSubHere')} onClick={() => newSubInPlace(ctx.paneKey, childPath, id)}>
             +
+          </button>
+        )}
+        {known && live && (
+          <button className="ib" aria-label={t('pages.detach')} title={t('pages.detachHint')} onClick={() => detachPage(id, ctx.pageId)}>
+            ⤴
           </button>
         )}
         {known && (

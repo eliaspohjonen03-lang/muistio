@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
-import { movePage, openOnly, openFrom, deletePage, renamePage, newAt, t as tt } from '../state/actions'
+import { movePage, openOnly, openFrom, deletePage, renamePage, newAt, detachPage, t as tt } from '../state/actions'
 import { getState } from '../state/store'
 import { open as openModal } from '../state/modals'
 
@@ -231,6 +231,11 @@ export function RowMenu({ m, onClose, extra = [] }: { m: MenuState; onClose: () 
       >
         {t('tree.move')}
       </button>
+      {m.parent && (
+        <button role="menuitem" title={t('pages.detachHint')} onClick={run(() => detachPage(m.id, m.parent!))}>
+          {t('pages.detach')}
+        </button>
+      )}
       <button role="menuitem" onClick={run(() => deletePage(m.id, m.parent))} style={{ color: '#c0392b' }}>
         {t('common.delete')}
       </button>

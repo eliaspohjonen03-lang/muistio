@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react
 import { useStore, setState, getState, type Pane } from '../state/store'
 import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
-import { openFrom, openOnly, closePane, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt } from '../state/actions'
-import { setOutsideDrop } from '../editor/drag'
+import { openFrom, openOnly, closePane, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt, updatePane } from '../state/actions'
+import { setOutsideDrop, setIntoDrop } from '../editor/drag'
 import { flatten, gapTarget, startRowDrag, clickSuppressed, longPress, RowMenu, type MenuState } from '../components/TreeKit'
 import { open as openModal, anyOpen } from '../state/modals'
 import { api, reveal, isTauri, type PageData } from '../api'
@@ -354,6 +354,8 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
   const conn = g.links(id).length + g.backlinks(id).length + g.parents(id).length
   // the subpage being written in (cursor inside an embedded subpage of this page)
   const act = useActive(pane.key)
+  /** the pane's open path that ends at subpage `sid` (to keep it open after a change) */
+  const subPath = (sid: string) => pane.open.find((x) => x.endsWith('/' + sid)) ?? null
   const subTarget = act && act.nested && act.id !== id && g.has(act.id) && !act.editor.isDestroyed && act.editor.isEditable ? act : null
   return (
     <section className="pane" style={{ ['--pc' as any]: color }} data-pane={k} aria-label={g.title(id)}>
@@ -413,12 +415,17 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
               </button>
               <button
                 className="btn ghost"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={async () => {
-                  const r = await openModal<{ id?: string } | null>({ kind: 'picker', mode: 'attach', host: id })
+                  // while writing inside a subpage, the page is added to that subpage
+                  const host = subTarget ? subTarget.id : id
+                  const path = subTarget ? subPath(subTarget.id) : null
+                  const r = await openModal<{ id?: string } | null>({ kind: 'picker', mode: 'attach', host })
                   if (!r?.id) return
-                  await flushPage(id)
+                  await flushPage(host)
                   try {
-                    await api.attach(id, r.id)
+                    await api.attach(host, r.id)
+                    if (path) updatePane(pane.key, (p) => ({ open: [...new Set([...p.open, path])] }))
                     await reloadGraph()
                   } catch (e: any) {
                     const { toast } = await import('../state/store')
@@ -426,7 +433,7 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
                   }
                 }}
               >
-                {t('pages.attachExisting')}
+                {subTarget ? t('pages.attachTo', { name: g.title(subTarget.id) }) : t('pages.attachExisting')}
               </button>
             </div>
           )}
@@ -609,7 +616,11 @@ export function PagesView({ desk = false, only = false, tools }: { desk?: boolea
       await movePage(id, from, tg.to, tg.before)
       return true
     })
-    return () => setOutsideDrop(null)
+    setIntoDrop((id, from, to) => movePage(id, from, to, null))
+    return () => {
+      setOutsideDrop(null)
+      setIntoDrop(null)
+    }
   }, [])
 
   useEffect(() => {
