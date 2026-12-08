@@ -27,7 +27,7 @@
     "connections": "Yhteydet", "closePage": "Sulje sivu", "back": "Takaisin", "sideTree": "Sivupuu", "sideTitle": "Sivut",
     "newHere": "Uusi sivu tähän", "multi": "Alaosiona usealla sivulla", "inNParents": "alaosiona {n} sivulla",
     "nSubpages": "{n} alaosiota", "oneSubpage": "1 alaosio", "also": "myös: {list}", "openBeside": "Avaa rinnalle",
-    "toggle": "Avaa tai sulje", "drag": "Raahaa toiseen kohtaan", "addSub": "+ Alaosio",
+    "toggle": "Avaa tai sulje", "drag": "Raahaa toiseen kohtaan", "addSubTo": "+ Alaosio sivulle {name}", "addSub": "+ Alaosio",
     "attachExisting": "Liitä olemassa oleva sivu alaosioksi", "inlineSubs": "Tekstissä mainitut alaosiot",
     "emptyHint": "Kaksoisnapauta ja kirjoita…", "editHint": "Kirjoita tähän… [[ lisää linkin, # tagin",
     "brokenWarn": "Sivun alkutiedot (frontmatter) ovat rikki, joten sivu on vain luettavissa. Korjaa tiedosto toisella ohjelmalla: {msg}",

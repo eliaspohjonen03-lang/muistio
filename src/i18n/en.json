@@ -61,7 +61,7 @@
     "openBeside": "Open alongside",
     "toggle": "Expand or collapse",
     "drag": "Drag to another place",
-    "addSub": "+ Subpage",
+    "addSubTo": "+ Subpage in {name}", "addSub": "+ Subpage",
     "attachExisting": "Add an existing page as a subpage",
     "inlineSubs": "Subpages mentioned in the text",
     "emptyHint": "Double-tap and write…",

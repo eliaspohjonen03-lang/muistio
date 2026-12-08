@@ -11,7 +11,7 @@ import { PageEditor } from '../editor/PageEditor'
 import { SubRow } from '../editor/nodeviews'
 import { Toolbar } from '../editor/Toolbar'
 import { setDesk, reveal as showPane } from '../state/desk'
-import { EdCtx, flushPage, getActive, type Entry } from '../editor/registry'
+import { EdCtx, flushPage, getActive, useActive, type Entry } from '../editor/registry'
 
 const PANE_MIN = 380
 const GAP = 34
@@ -352,6 +352,9 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
   const n = useStore((s) => s.panes.length)
   const broken = useStore((s) => s.graph.pages[id]?.broken ?? false)
   const conn = g.links(id).length + g.backlinks(id).length + g.parents(id).length
+  // the subpage being written in (cursor inside an embedded subpage of this page)
+  const act = useActive(pane.key)
+  const subTarget = act && act.nested && act.id !== id && g.has(act.id) && !act.editor.isDestroyed && act.editor.isEditable ? act : null
   return (
     <section className="pane" style={{ ['--pc' as any]: color }} data-pane={k} aria-label={g.title(id)}>
       <EdCtx.Provider value={{ paneIndex: k, paneKey: pane.key, path: id, pageId: id }}>
@@ -398,12 +401,15 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
             <div className="acts" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
               <button
                 className="btn ghost"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={async () => {
+                  // while writing inside a subpage, the new subpage goes into that subpage (at the cursor)
+                  if (subTarget) return subTarget.actions.subpage()
                   await flushPage(id)
                   newSubpage(k, id)
                 }}
               >
-                {t('pages.addSub')}
+                {subTarget ? t('pages.addSubTo', { name: g.title(subTarget.id) }) : t('pages.addSub')}
               </button>
               <button
                 className="btn ghost"
