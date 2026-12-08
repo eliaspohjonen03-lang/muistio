@@ -12,7 +12,7 @@ type M = Extract<ModalSpec, { kind: 'picker' }>
 /** Page search by name: Ctrl+P, [[, ![[, attach existing, move. */
 export function Picker({ m }: { m: M }) {
   const t = useT()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(m.query ?? '')
   const [hits, setHits] = useState<QuickHit[]>([])
   const [sel, setSel] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)

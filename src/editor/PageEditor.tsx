@@ -1,8 +1,8 @@
 // One page's text: read mode by default, double-click to edit, autosave.
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
-import { Selection } from '@tiptap/pm/state'
+import { Selection, TextSelection } from '@tiptap/pm/state'
 import { Slice, Fragment } from '@tiptap/pm/model'
 import { api, blobToBase64, type PageData } from '../api'
 import { useStore, getState, setState, toast } from '../state/store'
@@ -12,6 +12,7 @@ import { open as openModal } from '../state/modals'
 import { openFrom, reloadGraph, t as tt, createPage, updatePane } from '../state/actions'
 import { buildExtensions, type EdHooks } from './extensions'
 import { parseMarkdown, serializeMarkdown, serializeBlock, type MdMeta, type PMNode, type Resolver } from './markdown'
+import { CtxMenu } from '../components/CtxMenu'
 import { EdCtx, register, setActive, getActive, touch, type Entry, type EdActions } from './registry'
 
 export function resolver(): Resolver {
@@ -76,6 +77,8 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   const hooksRef = useRef<EdHooks | null>(null)
   const entryRef = useRef<Entry | null>(null)
 
+  const [selMenu, setSelMenu] = useState<{ x: number; y: number; from: number; to: number; inline: boolean } | null>(null)
+  const closeSelMenu = useCallback(() => setSelMenu(null), [])
   const editor = useEditor(
     {
       extensions: buildExtensions(
@@ -90,6 +93,17 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       shouldRerenderOnTransaction: false,
       editorProps: {
         attributes: { 'aria-label': id, spellcheck: 'true' },
+        handleDOMEvents: {
+          // right click on selected text: make it a link, a tag or a subpage
+          // (with no selection the browser's own menu stays, e.g. for spelling suggestions)
+          contextmenu: (view, e) => {
+            const s = view.state.selection
+            if (!view.editable || s.empty || !(s instanceof TextSelection)) return false
+            e.preventDefault()
+            setSelMenu({ x: e.clientX, y: e.clientY, from: s.from, to: s.to, inline: s.$from.sameParent(s.$to) && s.$from.parent.isTextblock })
+            return true
+          },
+        },
         clipboardTextSerializer: (slice) => {
           const json = { type: 'doc', content: (slice.content.toJSON() as PMNode[]) ?? [] }
           return serializeMarkdown(stripMd(json), null, resolver()).replace(/\n$/, '')
@@ -386,6 +400,46 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       inp.click()
     })
 
+  /** The selected text of a right-click menu, without surrounding spaces (kept in the text). */
+  const selText = (m: { from: number; to: number }) => {
+    const doc = editor!.state.doc
+    const raw = doc.textBetween(m.from, m.to, ' ', ' ')
+    const text = raw.trim()
+    // plain text only: then characters and positions match and the spaces around can stay
+    if (raw.length !== m.to - m.from) return { text, from: m.from, to: m.to }
+    const lead = raw.length - raw.trimStart().length
+    const trail = raw.length - raw.trimEnd().length
+    return { text, from: m.from + lead, to: m.to - trail }
+  }
+  const selAsLink = async (m: { from: number; to: number }) => {
+    if (!editor) return
+    const r0 = selText(m)
+    if (!r0.text) return
+    const r = await openModal<{ id?: string; create?: string } | null>({ kind: 'picker', mode: 'link', host: id, query: r0.text })
+    editor.view.focus()
+    if (!r) return
+    let target = r.id ?? null
+    let label = target ? new G(getState().graph, getState().theme).title(target) : r.create ?? ''
+    if (!target && r.create) {
+      await flush()
+      target = await createPage({ title: r.create })
+      label = r.create
+    }
+    if (!target) return
+    editor.chain().focus().insertContentAt({ from: r0.from, to: r0.to }, { type: 'wikiLink', attrs: { id: target, label } }).run()
+    await flush()
+  }
+  const selAsTag = (m: { from: number; to: number }) => {
+    if (!editor) return
+    const r0 = selText(m)
+    const name = r0.text.replace(/^#/, '').trim().replace(/\s+/g, '-')
+    if (!name || !/\p{L}/u.test(name)) {
+      toast(tt('toolbar.noTag'))
+      return
+    }
+    editor.chain().focus().insertContentAt({ from: r0.from, to: r0.to }, { type: 'tag', attrs: { name } }).run()
+  }
+
   const actions: EdActions = {
     pick: (kind) => hooksRef.current?.onPick(kind, editor!),
     tag: async () => {
@@ -547,6 +601,29 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       >
         {data?.broken && <div className="warn">{t('pages.brokenWarn', { msg: data.broken })}</div>}
         <EditorContent editor={editor} />
+        {selMenu && editor && (
+          <CtxMenu
+            x={selMenu.x}
+            y={selMenu.y}
+            label={t('toolbar.selMenu')}
+            onClose={closeSelMenu}
+            items={[
+              ...(selMenu.inline
+                ? [
+                    { label: t('toolbar.asLink'), run: () => selAsLink(selMenu) },
+                    { label: t('toolbar.asTag'), run: () => selAsTag(selMenu) },
+                  ]
+                : []),
+              {
+                label: t('toolbar.asSub'),
+                run: () => {
+                  editor.commands.setTextSelection({ from: selMenu.from, to: selMenu.to })
+                  actions.fromSelection()
+                },
+              },
+            ]}
+          />
+        )}
       </div>
     </EdCtx.Provider>
   )

@@ -44,6 +44,52 @@ test.describe('editor', () => {
     await expect(ed.locator('a.wl', { hasText: 'Neuroverkot' })).toBeVisible()
   })
 
+  test('right click on selected text makes it a tag, a link or a subpage', async ({ app: page }) => {
+    await openPage(page, 'Lineaarialgebra')
+    const ed = page.locator('.pane').last().locator('.ed').first()
+    await ed.locator('.ProseMirror > p').first().dblclick()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Tagi kertaus ja linkki Neuroverkot nyt')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Oma alaosio tästä')
+    // a word: double-click selects it, right click opens the menu on it
+    const at = async (w: string) => {
+      const b = await ed.evaluate((root, w) => {
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let n = tw.nextNode() as Text | null; n; n = tw.nextNode() as Text | null) {
+          const i = n.data.indexOf(w)
+          if (i < 0) continue
+          const r = document.createRange()
+          r.setStart(n, i)
+          r.setEnd(n, i + w.length)
+          const x = r.getBoundingClientRect()
+          return { x: x.x + x.width / 2, y: x.y + x.height / 2 }
+        }
+        return null
+      }, w)
+      await page.mouse.dblclick(b!.x, b!.y)
+      await page.mouse.click(b!.x, b!.y, { button: 'right' })
+      await expect(page.locator('.ctxmenu')).toBeVisible()
+    }
+    await at('kertaus')
+    await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Make a tag' }).click()
+    await at('Neuroverkot')
+    await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Make a link' }).click()
+    await expect(page.locator('.modal input')).toHaveValue('Neuroverkot')
+    await expect(page.locator('.modal [role=option]').first()).toContainText('Neuroverkot')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.modal')).toHaveCount(0)
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/Tagi #kertaus ja linkki \[\[\w+\|Neuroverkot\]\] nyt/)
+    // a whole paragraph becomes a subpage
+    const p = ed.locator('.ProseMirror > p', { hasText: 'Oma alaosio tästä' })
+    await p.click({ clickCount: 3 })
+    const box = (await p.boundingBox())!
+    await page.mouse.click(box.x + 20, box.y + box.height / 2, { button: 'right' })
+    await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Make a subpage' }).click()
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/!\[\[\w+\|Oma alaosio tästä\]\]/)
+  })
+
   test('one click on a link opens the page next to it; opening a subpage does not start editing', async ({ app: page }) => {
     await show(page, 'pages')
     await openPage(page, 'Neuroverkot')

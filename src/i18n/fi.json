@@ -49,7 +49,7 @@
     "heading": "Otsikko", "h1": "Otsikko 1", "h2": "Otsikko 2", "h3": "Otsikko 3", "paragraph": "Tavallinen teksti",
     "bold": "Lihavointi", "italic": "Kursiivi", "strike": "Yliviivaus", "highlight": "Korostus", "table": "Taulukko",
     "task": "Tehtävä", "quote": "Lainaus", "code": "Koodi", "image": "Kuva", "drawing": "Piirros", "audio": "Ääni",
-    "video": "Video", "subpage": "+ Alaosio", "fromSelection": "Valinnasta alaosio", "selectFirst": "Maalaa ensin tekstiä",
+    "video": "Video", "subpage": "+ Alaosio", "fromSelection": "Valinnasta alaosio", "asLink": "Linkiksi", "asTag": "Tagiksi", "asSub": "Alaosioksi", "selMenu": "Valinta", "noTag": "Tagissa pitää olla kirjaimia", "selectFirst": "Maalaa ensin tekstiä",
     "done": "Valmis", "addRow": "+ Rivi", "addCol": "+ Sarake", "delRow": "− Rivi", "delCol": "− Sarake", "delTable": "Poista taulukko",
     "webLink": "Linkki verkkosivuun", "url": "Osoite (https://…)"
   },

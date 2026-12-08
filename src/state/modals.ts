@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 export type ModalSpec =
   | { kind: 'choice'; title: string; text?: string; options: { value: string; label: string; danger?: boolean }[]; resolve: (v: string | null) => void }
   | { kind: 'prompt'; title: string; label: string; value: string; resolve: (v: string | null) => void }
-  | { kind: 'picker'; mode: 'quick' | 'link' | 'inline' | 'embed' | 'attach' | 'move'; host?: string; resolve: (v: { id?: string; create?: string; top?: boolean } | null) => void }
+  | { kind: 'picker'; mode: 'quick' | 'link' | 'inline' | 'embed' | 'attach' | 'move'; host?: string; query?: string; resolve: (v: { id?: string; create?: string; top?: boolean } | null) => void }
   | { kind: 'newPage'; origin: string; parent: string | null; resolve: (v: any) => void }
   | { kind: 'history'; id: string; resolve: (v: any) => void }
   | { kind: 'conflict'; id: string; mine: string; disk: string; resolve: (v: 'mine' | 'disk' | null) => void }
