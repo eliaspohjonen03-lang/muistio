@@ -8,7 +8,7 @@ import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table
 import { Placeholder } from '@tiptap/extensions'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeView, EditorView } from '@tiptap/pm/view'
-import { Plugin, TextSelection, NodeSelection } from '@tiptap/pm/state'
+import { Plugin, TextSelection, NodeSelection, Selection } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { getState, subscribe } from '../state/store'
 import { G } from '../state/graph'
@@ -534,8 +534,77 @@ function gapAt(view: EditorView, x: number, y: number): number | null {
   return found
 }
 
+/** The editable editor of an open subpage block (its own, not a deeper one). */
+function innerEditor(dom: unknown): HTMLElement | null {
+  const el = (dom as HTMLElement | null)?.querySelector?.('.ProseMirror') as HTMLElement | null
+  return el && el.isContentEditable && (el as any).editor ? el : null
+}
+
+/**
+ * Up/down arrows across subpage blocks. Without this the arrows select the whole subpage block, which hides the
+ * caret (it looks as if the cursor disappeared). Instead: arrowing onto an open subpage goes into its text, and
+ * arrowing past the first/last line of a subpage goes back to the page around it.
+ */
+function arrowAcross(view: EditorView, down: boolean): boolean {
+  const s = view.state.selection
+  const doc = view.state.doc
+  let p: number
+  if (s instanceof TextSelection) {
+    if (!s.empty || !view.endOfTextblock(down ? 'down' : 'up')) return false
+    p = down ? s.$head.after(s.$head.depth) : s.$head.before(s.$head.depth)
+  } else if (s instanceof NodeSelection) {
+    if (!s.node.isBlock) return false
+    p = down ? s.to : s.from
+  } else if (s.empty) {
+    p = s.head // gap cursor between two blocks
+  } else return false
+  // the block next to this line, leaving lists and quotes as needed
+  let $p = doc.resolve(p)
+  while ((down ? !$p.nodeAfter : !$p.nodeBefore) && $p.depth > 0) {
+    p = down ? $p.after() : $p.before()
+    $p = doc.resolve(p)
+  }
+  const next = down ? $p.nodeAfter : $p.nodeBefore
+  if (next) {
+    if (!next.isAtom) return false
+    const inner = innerEditor(view.nodeDOM(down ? p : p - next.nodeSize))
+    if (!inner) return false
+    // leave no selected block behind in this editor (its outline would stay on)
+    if (!(s instanceof TextSelection)) view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(p), down ? -1 : 1)))
+    ;(inner as any).editor.commands.focus(down ? 'start' : 'end')
+    return true
+  }
+  // first/last line of a subpage's own text: continue in the page around it
+  const outerDom = view.dom.parentElement?.closest('.ProseMirror') as HTMLElement | null
+  const outer = (outerDom as any)?.editor?.view as EditorView | undefined
+  if (!outer || !outer.editable) return false
+  let at = -1
+  outer.state.doc.descendants((n, pos) => {
+    if (at >= 0) return false
+    if (n.isAtom && (outer.nodeDOM(pos) as HTMLElement | null)?.contains(view.dom)) at = pos
+  })
+  if (at < 0) return false
+  const node = outer.state.doc.nodeAt(at)!
+  const target = down ? at + node.nodeSize : at
+  const $t = outer.state.doc.resolve(target)
+  const nb = down ? $t.nodeAfter : $t.nodeBefore
+  // the neighbour is another open subpage: straight into its text
+  if (nb?.isAtom) {
+    const inner = innerEditor(outer.nodeDOM(down ? target : target - nb.nodeSize))
+    if (inner) {
+      ;(inner as any).editor.commands.focus(down ? 'start' : 'end')
+      return true
+    }
+  }
+  const sel = Selection.findFrom($t, down ? 1 : -1, true) ?? Selection.near($t, down ? 1 : -1)
+  outer.focus()
+  outer.dispatch(outer.state.tr.setSelection(sel).scrollIntoView())
+  return true
+}
+
 const GapWrite = Extension.create({
   name: 'gapWrite',
+  priority: 1000,
   addProseMirrorPlugins() {
     return [
       new Plugin({
@@ -567,13 +636,19 @@ const GapWrite = Extension.create({
         },
         props: {
           handleKeyDown(view, e) {
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) return arrowAcross(view, e.key === 'ArrowDown')
             const sel = view.state.selection
-            if (e.key !== 'Enter' || !(sel instanceof NodeSelection) || !sel.node.isBlock) return false
+            if (!(sel instanceof NodeSelection) || !sel.node.isBlock) return false
+            // Enter, or typing a letter, while a subpage/attachment block is selected (e.g. after arrowing onto it):
+            // start a new line below it instead of replacing the block
+            const typed = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing
+            if (e.key !== 'Enter' && !typed) return false
             const p = sel.to
             const $p = view.state.doc.resolve(p)
             if (!$p.parent.canReplaceWith($p.index(), $p.index(), view.state.schema.nodes.paragraph)) return false
-            const tr = view.state.tr.insert(p, view.state.schema.nodes.paragraph.create())
-            tr.setSelection(TextSelection.create(tr.doc, p + 1))
+            const para = typed ? view.state.schema.nodes.paragraph.create(null, view.state.schema.text(e.key)) : view.state.schema.nodes.paragraph.create()
+            const tr = view.state.tr.insert(p, para)
+            tr.setSelection(TextSelection.create(tr.doc, p + 1 + (typed ? 1 : 0)))
             view.dispatch(tr.scrollIntoView())
             return true
           },

@@ -178,7 +178,7 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 /* subpage blocks */
 .sub { border-left: 3px solid var(--bc); padding-left: 8px; margin: 6px 0; line-height: 1.55; }
 :root[data-theme='dark'] .sub { box-shadow: -6px 0 12px -8px var(--bc); }
-.ProseMirror-selectednode > .sub { outline: 2px solid color-mix(in srgb, var(--link) 50%, transparent); border-radius: 4px; }
+.ProseMirror-selectednode > .sub { outline: 2px solid var(--link); outline-offset: 1px; border-radius: 4px; background: color-mix(in srgb, var(--link) 6%, transparent); }
 .subh { display: flex; align-items: center; gap: 6px; min-height: 42px; flex-wrap: wrap; border-radius: 6px; user-select: none; }
 .subh .tg { border: 0; background: none; color: var(--mut); width: 30px; height: 36px; cursor: pointer; font-size: 14px; }
 .subh .subt { border: 0; background: none; color: var(--ink); font: 700 16px var(--fb); cursor: pointer; padding: 4px 2px; text-align: start; }
@@ -469,6 +469,9 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .ed.live .ProseMirror, .ed.live.editing .ProseMirror { box-shadow: none; cursor: text; }
 /* a selected subpage block hides the outer caret (ProseMirror-hideselection); the subpage's own editor keeps its caret */
 .ProseMirror .ProseMirror { caret-color: var(--ink); }
+/* TipTap hides the caret in everything under a node-selecting editor (.ProseMirror-hideselection *): give nested editors theirs back */
+.ProseMirror-hideselection .ProseMirror:not(.ProseMirror-hideselection),
+.ProseMirror-hideselection .ProseMirror:not(.ProseMirror-hideselection) * { caret-color: var(--ink); }
 .ed.live .ProseMirror > p:last-child:empty, .ed.live .ProseMirror > p:last-child:has(> br.ProseMirror-trailingBreak:only-child) { min-height: 1.6em; }
 .subh .subt-ed { cursor: text; border-radius: 6px; padding: 2px 6px; outline: 2px solid color-mix(in srgb, var(--bc, var(--link)) 60%, transparent); min-width: 4em; }
 .dthb { display: flex; margin-left: auto; }
@@ -521,3 +524,6 @@ a.ich::before { content: '▸ '; color: var(--bc); }
   .subh .ib, .subh .grip, .subh .tg { flex: none; }
 }
 .ProseMirror.gaphint { cursor: text; }
+
+/* the keyboard's place between two subpages: a clear full-width line (typing there starts a new line) */
+.ProseMirror-gapcursor:after { width: 100%; border-top: 2px solid var(--link); top: -2px; }
