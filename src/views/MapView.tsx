@@ -1,12 +1,13 @@
 // The map: a Canvas 2D renderer with its own camera, deterministic layouts
 // (src/map/layout.ts) and the highlighting rules of the spec.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useStore, setState, getState } from '../state/store'
+import { useStore, setState, getState, toast } from '../state/store'
 import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
 import { api } from '../api'
 import { openOnly, setSettings, createFromDialog, newPageDialog } from '../state/actions'
-import { radial, network, placeNew, primaryKids, branchScope, branchRadial, type Pos } from '../map/layout'
+import { radial, network, placeNew, primaryKids, branchScope, branchRadial, segCross, type Pos } from '../map/layout'
+import { normFilter, applyFilter, hiddenUnder, shapeKey, activeCount, allTags, chainOf, type MapFilter } from '../map/filter'
 import { mapFlags, fullPane, closeDeskPane, setDesk } from '../state/desk'
 import { Icon } from '../components/Icon'
 
@@ -15,8 +16,8 @@ const MODES: Mode[] = ['tree', 'both', 'net', 'free']
 const LARGE = 1500
 const ROOT = '\u0000root'
 
-/** Layouts kept between visits so that new pages do not move the others. */
-const cache: Partial<Record<Mode, { vault: string; pos: Pos; iso: Set<string> }>> = {}
+/** Recent layouts by the shape of the map: text edits do not redo the layout, any change in the hierarchy does. */
+const shapeCache = new Map<string, { pos: Pos; iso: Set<string> }>()
 
 interface Cam {
   x: number
@@ -51,13 +52,21 @@ export default function MapView() {
           : 'tree'
     : ((MODES.includes(settings?.mapMode as Mode) ? settings?.mapMode : 'tree') as Mode)
   const lines = settings?.mapLines ?? { h: true, s: true, l: true }
-  const show = flags
+  const filter = useMemo(() => normFilter(desk.mapFilter), [desk.mapFilter])
+  const setFilter = (p: Partial<MapFilter>) => setDesk((d) => ({ mapFilter: { ...normFilter(d.mapFilter), ...p } }))
+  const show0 = flags
     ? { tree: flags.hier, shared: flags.hier, refs: flags.net }
     : {
         tree: mode === 'tree' || mode === 'both' || (mode === 'free' && lines.h),
         shared: mode === 'tree' || mode === 'both' || (mode === 'free' && lines.s),
         refs: mode === 'both' || mode === 'net' || (mode === 'free' && lines.l),
       }
+  const show = { tree: show0.tree && !filter.hide.tree, shared: show0.shared && !filter.hide.shared, refs: show0.refs && !filter.hide.refs }
+  const [query, setQuery] = useState('')
+  const [panel, setPanel] = useState(false)
+  const [knife, setKnife] = useState(false)
+  const [tplName, setTplName] = useState('')
+  const knifeLine = useRef<null | { a: [number, number]; b: [number, number] }>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [withBranch, setWithBranch] = useState(true)
@@ -86,7 +95,7 @@ export default function MapView() {
   const scope = useMemo(() => (scopeId ? branchScope(g, scopeId, back, show.refs) : null), [g, scopeId, back, show.refs])
 
   // ------------------------------------------------------------ visible pages (large vaults)
-  const visible = useMemo(() => {
+  const base = useMemo(() => {
     if (scope) return new Set([...scope.depth.keys(), ...scope.outside])
     if (!large) return new Set(all)
     const v = new Set<string>()
@@ -116,26 +125,25 @@ export default function MapView() {
     }
     return v
   }, [large, all, g, expanded, sel, back, scope])
+  const visible = useMemo(() => applyFilter(g, base, filter, scope), [g, base, filter, scope])
+  const parOf = (id: string) => (scope ? scope.parent.get(id) ?? null : g.primary(id))
 
-  // hidden descendants per visible page (cluster bubbles)
-  const clusters = useMemo(() => {
-    const m = new Map<string, number>()
-    if (!large || scope) return m
+  // highlighted pages: matches of "Find on map" and recently modified pages; the others go dim
+  const spot = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q && !filter.days) return null
+    const since = filter.days ? Date.now() - filter.days * 864e5 : 0
+    const s = new Set<string>()
     for (const id of visible) {
-      let n = 0
-      const st = primaryKids(g, id).filter((k) => !visible.has(k))
-      const seen = new Set<string>()
-      while (st.length && n < 100000) {
-        const x = st.pop()!
-        if (seen.has(x)) continue
-        seen.add(x)
-        n++
-        st.push(...primaryKids(g, x))
-      }
-      if (n) m.set(id, n)
+      if (q && !g.title(id).toLowerCase().includes(q)) continue
+      if (since && !(Date.parse(g.p(id)?.modified ?? '') >= since)) continue
+      s.add(id)
     }
-    return m
-  }, [large, visible, g, scope])
+    return s
+  }, [query, filter.days, visible, g])
+
+  // hidden pages under each shown page (filters, the knife, large vaults): "+n" bubbles
+  const clusters = useMemo(() => hiddenUnder(g, visible, scope, scope ? [scope.root] : g.top()), [g, visible, scope])
 
   // ------------------------------------------------------------ layout
   useEffect(() => {
@@ -150,14 +158,12 @@ export default function MapView() {
     }
   }, [mode, vault])
 
+  const lkey = mode === 'both' ? 'tree' : mode
+  const shape = useMemo(() => (mode === 'free' ? '' : vault + '#' + lkey + '#' + shapeKey(g, visible, scope, lkey === 'net')), [g, visible, scope, lkey, mode, vault])
   const layout = useMemo(() => {
     const ids = [...visible]
-    if (scope && mode !== 'free') {
-      if (mode === 'net') return { pos: network(g, ids).pos, iso: scope.outside }
-      return { pos: branchRadial(g, scope, back), iso: scope.outside }
-    }
     if (mode === 'free') {
-      const base = cache.tree?.vault === vault ? cache.tree.pos : radial(g)
+      const base = radial(g)
       const p: Pos = {}
       for (const id of ids) {
         const v = freePos?.[id] ?? base[id]
@@ -165,27 +171,33 @@ export default function MapView() {
       }
       return { pos: placeNew(g, p, ids), iso: scope ? scope.outside : new Set<string>() }
     }
-    const key: Mode = mode === 'both' ? 'tree' : mode
-    const c = cache[key]
-    // Reuse the old positions only when a few pages are new. If the layout was
-    // made before the pages had loaded (e.g. right after opening a folder),
-    // nearly everything would be "new" and pile up around the centre.
-    const missing = c ? ids.reduce((n, id) => n + (c.pos[id] ? 0 : 1), 0) : 0
-    if (c && c.vault === vault && !large && Object.keys(c.pos).length > 0 && missing <= Math.max(3, ids.length / 10)) {
-      // keep old positions; new pages beside their parent
-      const keep: Pos = {}
-      for (const id of ids) if (c.pos[id]) keep[id] = c.pos[id]
-      const pos = placeNew(g, keep, ids)
-      c.pos = { ...c.pos, ...pos }
-      return { pos, iso: c.iso }
-    }
-    const r = key === 'net' ? network(g, ids) : { pos: radial(g), isolated: new Set<string>() }
-    cache[key] = { vault, pos: r.pos, iso: r.isolated }
-    return { pos: r.pos, iso: r.isolated }
+    // Hierarchy and network are always laid out afresh from the shown pages
+    // (deterministic: the same pages always give the same map).
+    const hit = shapeCache.get(shape)
+    if (hit) return hit
+    let r: { pos: Pos; iso: Set<string> }
+    if (scope) r = { pos: lkey === 'net' ? network(g, ids).pos : branchRadial(g, scope, back, visible), iso: scope.outside }
+    else if (lkey === 'net') {
+      const n = network(g, ids)
+      r = { pos: n.pos, iso: n.isolated }
+    } else r = { pos: radial(g, visible), iso: new Set<string>() }
+    shapeCache.set(shape, r)
+    if (shapeCache.size > 8) shapeCache.delete(shapeCache.keys().next().value!)
+    return r
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, g, visible, vault, freePos, layoutVer, large, scope, back])
+  }, [mode, shape, freePos, layoutVer])
 
   const pos = layout.pos
+
+  // a changed layout glides into place instead of jumping
+  const anim = useRef<{ from: Pos; t0: number } | null>(null)
+  const prevPos = useRef<Pos | null>(null)
+  const disp = useRef<Pos>({})
+  if (prevPos.current !== pos) {
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prevPos.current && mode !== 'free' && !calm && Object.keys(disp.current).length) anim.current = { from: { ...disp.current }, t0: performance.now() }
+    prevPos.current = pos
+  }
 
   // ------------------------------------------------------------ camera
   const size = () => {
@@ -214,19 +226,39 @@ export default function MapView() {
     redraw()
   }
   const fit = useCallback(() => {
-    const ps = Object.values(pos)
-    if (!ps.length) return
+    const ids = Object.keys(pos).filter((id) => visible.has(id))
+    if (!ids.length) return
     let x0 = Infinity,
       y0 = Infinity,
       x1 = -Infinity,
       y1 = -Infinity
-    for (const [x, y] of ps) (x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y))
+    for (const id of ids) {
+      const [x, y] = pos[id]
+      ;(x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y))
+    }
     const { w, h } = size()
-    const z = Math.max(0.4, Math.min(6, Math.min(w / (x1 - x0 + 220), h / (y1 - y0 + 160))))
-    cam.current = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z }
+    const cx = (x0 + x1) / 2
+    const cy = (y0 + y1) / 2
+    // labels keep their size on screen: leave room for each one on its own side
+    let z = 1.6
+    for (const id of ids) {
+      const [x, y] = pos[id]
+      const par = parOf(id)
+      const ax = par && pos[par] && visible.has(par) ? pos[par][0] : 0
+      const left = x - ax < -2
+      const lw = Math.min(24, g.title(id).length) * 7.5 + 24
+      const dx = x - cx
+      if (dx > 1) z = Math.min(z, (w / 2 - 10 - (left ? 14 : lw)) / dx)
+      if (dx < -1) z = Math.min(z, (w / 2 - 10 - (left ? lw : 14)) / -dx)
+      const dy = y - cy
+      if (dy > 1) z = Math.min(z, (h / 2 - 40) / dy)
+      if (dy < -1) z = Math.min(z, (h / 2 - 70) / -dy)
+    }
+    z = Math.max(0.4, z)
+    cam.current = { x: cx, y: cy - 15 / z, z }
     redraw()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pos])
+  }, [pos, visible])
   const centerOn = (id: string) => {
     const p = pos[id]
     if (!p) return
@@ -236,12 +268,12 @@ export default function MapView() {
 
   const fitted = useRef('')
   useEffect(() => {
-    const k = mode + vault + (scopeId ?? '')
+    const k = mode + vault + (scopeId ?? '') + '|' + (filter.level ?? '') + filter.branches.join(',') + filter.tags.join(',')
     if (fitted.current !== k && Object.keys(pos).length) {
       fitted.current = k
       fit()
     }
-  }, [pos, mode, vault, fit])
+  }, [pos, mode, vault, fit, filter])
 
   useEffect(() => {
     if (mapSelect && g.has(mapSelect)) {
@@ -294,14 +326,31 @@ export default function MapView() {
       if (chain.length) pathEdges.add(ROOT + '>' + chain[0])
     }
     const dimOthers = !!sel && focus === sel
-    const S = (id: string) => (id === ROOT ? toScreen([0, 0]) : toScreen(pos[id]))
+    // positions on their way to the new layout
+    let P: Pos = pos
+    const an = anim.current
+    if (an) {
+      const k = Math.min(1, (performance.now() - an.t0) / 450)
+      const e = 1 - Math.pow(1 - k, 3)
+      P = {}
+      for (const id of Object.keys(pos)) {
+        const to = pos[id]
+        const par = parOf(id)
+        const from = an.from[id] ?? (par ? an.from[par] : null) ?? to
+        P[id] = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e]
+      }
+      if (k >= 1) anim.current = null
+      else requestAnimationFrame(() => drawRef.current())
+    }
+    disp.current = P
+    const S = (id: string) => (id === ROOT ? toScreen([0, 0]) : toScreen(P[id]))
+    const faded = (id: string) => !!spot && !spot.has(id)
     const onScreen = (p: [number, number], m = 60) => p[0] > -m && p[0] < w + m && p[1] > -m && p[1] < h + m
     const glow = dark && ids.length < 2500
 
     // hierarchy lines (primary): solid, branch colour, thicker near the root
     // in a branch, depths count from the branch and each page hangs under its parent nearest the branch root
     const dep = (id: string) => (scope ? (scope.depth.get(id) ?? 3) : g.depth(id))
-    const parOf = (id: string) => (scope ? scope.parent.get(id) ?? null : g.primary(id))
     if (tree) {
       if (mode !== 'free' && !scope) {
         for (const tp of g.top()) {
@@ -326,7 +375,7 @@ export default function MapView() {
         if (!onScreen(a, 2000) && !onScreen(b, 2000)) continue
         const d = dep(id)
         const hi = pathEdges.has(par + '>' + id)
-        ctx.globalAlpha = focus && !hi ? 0.15 : 0.85
+        ctx.globalAlpha = focus && !hi ? 0.15 : faded(id) ? 0.2 : 0.85
         ctx.strokeStyle = g.color(id)
         ctx.lineWidth = Math.max(1, 3.2 - d * 0.7) * (hi ? 2 : 1)
         if (glow && hi) (ctx.shadowBlur = 10), (ctx.shadowColor = g.color(id))
@@ -428,13 +477,26 @@ export default function MapView() {
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     const sc = Math.max(0.7, Math.min(1.6, Math.sqrt(z)))
+    type Side = 'l' | 'r' | 't' | 'b'
+    const labs: { id: string; p: [number, number]; r: number; sides: Side[]; text: string; font: string; alpha: number; pri: number; must: boolean }[] = []
+    // mean direction of each page's shown subpages (screen space)
+    const kidDir = new Map<string, [number, number]>()
+    for (const id of ids) {
+      const par = parOf(id)
+      if (!par || !P[par] || !visible.has(par)) continue
+      const a = S(par)
+      const b = S(id)
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const v = kidDir.get(par) ?? [0, 0]
+      kidDir.set(par, [v[0] + (b[0] - a[0]) / l, v[1] + (b[1] - a[1]) / l])
+    }
     for (const id of ids) {
       const p = S(id)
       if (!onScreen(p)) continue
       const d = dep(id)
       const isFocus = id === focus
       const isRel = related.has(id)
-      const dim = (dimOthers && !isRel) || ((mode === 'net' || !!scope) && layout.iso.has(id))
+      const dim = (dimOthers && !isRel) || ((mode === 'net' || !!scope) && layout.iso.has(id)) || (faded(id) && !isFocus)
       const r = (d === 0 ? 9 : d === 1 ? 7 : 5) * sc * (isFocus ? 1.35 : 1)
       const col = g.color(id)
       ctx.globalAlpha = dim ? 0.25 : 1
@@ -459,7 +521,7 @@ export default function MapView() {
         ctx.lineWidth = 2
         const bx = p[0] - r - 4
         const by = p[1] + r + 6
-        const label = String(cl)
+        const label = '+' + cl
         ctx.font = `700 11px ${fontFam}`
         const tw = ctx.measureText(label).width + 12
         ctx.beginPath()
@@ -469,18 +531,105 @@ export default function MapView() {
         ctx.fillStyle = col
         ctx.fillText(label, bx + 6, by + 9.5)
       }
-      // labels: important pages always, others when zoomed in or highlighted
-      const show = isFocus || isRel || d <= 1 || z >= 1.15 || id === sel || ids.length <= 80
-      if (!show) continue
-      const full = isFocus || id === sel || z >= 2.5
-      const text = full ? g.title(id) : trunc(g.title(id))
-      ctx.font = `${d === 0 ? 700 : isFocus ? 700 : 500} ${d === 0 ? 15 : 13}px ${fontFam}`
-      ctx.globalAlpha = dim ? 0.3 : focus && !isRel ? 0.45 : 1
+      // label candidates; placed after all nodes so that they can avoid each other
+      const must = isFocus || id === sel || (!!spot && spot.has(id) && spot.size <= 30) || (d === 0 && !dim)
+      const want = must || isRel || d <= 1 || z >= 0.9 || ids.length <= 300
+      if (!want) continue
+      const full = must || z >= 2.5
+      // labels point away from the parent (or from the centre): left-side pages get their label on the left
+      const par = parOf(id)
+      const anchor = par && P[par] && visible.has(par) ? S(par) : S(ROOT)
+      // preferred sides: a page with shown subpages puts its label away from them
+      const kd = kidDir.get(id)
+      const out: Side = p[0] - anchor[0] < -2 ? 'l' : 'r'
+      let sides: Side[]
+      if (kd && Math.hypot(kd[0], kd[1]) > 0.5) {
+        // lines arrive from the parent and leave towards the subpages: the free
+        // sides are across that direction, on the side away from the centre
+        const ux = kd[0]
+        const uy = kd[1]
+        const c = S(ROOT)
+        if (Math.abs(ux) >= Math.abs(uy)) {
+          const v: Side = p[1] < c[1] ? 't' : 'b'
+          sides = [v, v === 't' ? 'b' : 't', ux > 0 ? 'l' : 'r', ux > 0 ? 'r' : 'l']
+        } else {
+          const h: Side = p[0] < c[0] ? 'l' : 'r'
+          sides = [h, h === 'l' ? 'r' : 'l', uy > 0 ? 't' : 'b', uy > 0 ? 'b' : 't']
+        }
+      } else sides = [out, out === 'l' ? 'r' : 'l', 't', 'b']
+      labs.push({
+        id,
+        p,
+        r,
+        sides,
+        text: full ? g.title(id) : trunc(g.title(id)),
+        font: `${d === 0 ? 700 : isFocus ? 700 : 500} ${d === 0 ? 15 : 13}px ${fontFam}`,
+        alpha: dim ? 0.3 : focus && !isRel ? 0.45 : 1,
+        pri: must ? 0 : isRel ? 1 : 2 + d,
+        must,
+      })
+    }
+    // labels by importance; one that would cover an already placed label waits for a closer zoom
+    labs.sort((a, b) => a.pri - b.pri || a.p[1] - b.p[1])
+    const cell = 80
+    const grid = new Map<string, [number, number, number, number][]>()
+    const free = (x: number, y: number, w2: number, h2: number) => {
+      for (let cx = Math.floor(x / cell); cx <= Math.floor((x + w2) / cell); cx++)
+        for (let cy = Math.floor(y / cell); cy <= Math.floor((y + h2) / cell); cy++)
+          for (const q of grid.get(cx + ',' + cy) ?? []) if (x < q[0] + q[2] && q[0] < x + w2 && y < q[1] + q[3] && q[1] < y + h2) return false
+      return true
+    }
+    const take = (rc: [number, number, number, number]) => {
+      for (let cx = Math.floor(rc[0] / cell); cx <= Math.floor((rc[0] + rc[2]) / cell); cx++)
+        for (let cy = Math.floor(rc[1] / cell); cy <= Math.floor((rc[1] + rc[3]) / cell); cy++) {
+          const k = cx + ',' + cy
+          ;(grid.get(k) ?? grid.set(k, []).get(k)!).push(rc)
+        }
+    }
+    // nodes are obstacles too, so that a label never sits on another page's dot
+    for (const L of labs) take([L.p[0] - L.r - 1, L.p[1] - L.r - 1, 2 * L.r + 2, 2 * L.r + 2])
+    for (const L of labs) {
+      ctx.font = L.font
+      const tw = ctx.measureText(L.text).width
+      const at = (sd: Side): [number, number] =>
+        sd === 'l' ? [L.p[0] - L.r - 5 - tw, L.p[1]] : sd === 'r' ? [L.p[0] + L.r + 5, L.p[1]] : [L.p[0] - tw / 2, L.p[1] + (sd === 't' ? -1 : 1) * (L.r + 12)]
+      let spot2: [number, number] | null = null
+      for (const sd of L.sides) {
+        const q = at(sd)
+        if (free(q[0] - 2, q[1] - 9, tw + 4, 18)) {
+          spot2 = q
+          break
+        }
+      }
+      if (!spot2) {
+        if (!L.must) continue
+        spot2 = at(L.sides[0])
+      }
+      const [x, y] = spot2
+      take([x - 2, y - 9, tw + 4, 18])
+      ctx.textAlign = 'left'
+      ctx.globalAlpha = L.alpha
       ctx.lineWidth = 4
       ctx.strokeStyle = bg
-      ctx.strokeText(text, p[0] + r + 5, p[1])
+      ctx.strokeText(L.text, x, y)
       ctx.fillStyle = ink
-      ctx.fillText(text, p[0] + r + 5, p[1])
+      ctx.fillText(L.text, x, y)
+    }
+    // the knife's line while it is drawn
+    const kl = knifeLine.current
+    if (kl) {
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = colors.link
+      ctx.lineWidth = 2
+      ctx.setLineDash([8, 6])
+      ctx.beginPath()
+      ctx.moveTo(kl.a[0], kl.a[1])
+      ctx.lineTo(kl.b[0], kl.b[1])
+      ctx.stroke()
+      ctx.setLineDash([])
+      ctx.font = `16px ${fontFam}`
+      ctx.fillStyle = colors.link
+      ctx.fillText('✂', kl.b[0] + 6, kl.b[1] - 10)
     }
     ctx.globalAlpha = 1
   }
@@ -565,6 +714,11 @@ export default function MapView() {
       drag.current = { kind: 'pan', sx: x, sy: y, moved: true, cam: { ...cam.current }, pinch: { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.current.z, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } }
       return
     }
+    if (knife) {
+      knifeLine.current = { a: [x, y], b: [x, y] }
+      drag.current = null
+      return
+    }
     const id = hit(x, y)
     if (id && mode === 'free') {
       const ids = withBranch ? [id, ...g.descendants(id)] : [id]
@@ -576,6 +730,11 @@ export default function MapView() {
   const onMove = (e: React.PointerEvent) => {
     const [x, y] = local(e)
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, [x, y])
+    if (knifeLine.current) {
+      knifeLine.current.b = [x, y]
+      redraw()
+      return
+    }
     const d = drag.current
     if (!d) {
       const id = hit(x, y)
@@ -612,6 +771,13 @@ export default function MapView() {
   }
   const onUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId)
+    if (knifeLine.current) {
+      const { a, b } = knifeLine.current
+      knifeLine.current = null
+      cutAcross(a, b)
+      redraw()
+      return
+    }
     const d = drag.current
     if (pointers.current.size > 0) return
     drag.current = null
@@ -657,6 +823,39 @@ export default function MapView() {
     }
   })
 
+  /** The knife: every hierarchy line the stroke crosses hides the branch below the crossing. */
+  const cutAcross = (a: [number, number], b: [number, number]) => {
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 6 || !show.tree) return
+    const hitIds: string[] = []
+    for (const id of Object.keys(pos)) {
+      if (!visible.has(id)) continue
+      const par = parOf(id)
+      let from: [number, number] | null = null
+      if (par && visible.has(par) && pos[par]) from = toScreen(pos[par])
+      else if (!par && !scope && mode !== 'free' && mode !== 'net') from = toScreen([0, 0])
+      if (from && segCross(a, b, from, toScreen(pos[id]))) hitIds.push(id)
+    }
+    if (!hitIds.length) return
+    // keep only the highest cut of each branch
+    const set = new Set([...filter.cut, ...hitIds])
+    const cut = [...set].filter((id) => !chainOf(g, id, scope).some((x) => set.has(x) && x !== id))
+    setFilter({ cut })
+    const prev = filter.cut
+    const names = hitIds.filter((id) => cut.includes(id)).map((id) => g.title(id))
+    toast(t('map.cutDone', { name: names.join(', ') }), { label: t('common.undo'), run: () => setFilter({ cut: prev }) })
+  }
+  const tags = useMemo(() => (panel ? allTags(g) : []), [panel, g])
+  const nActive = activeCount(filter)
+  const toggleIn = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+  const templates = desk.mapTemplates ?? []
+  const findGo = () => {
+    const first = spot && [...spot][0]
+    if (first) {
+      setSel(first)
+      centerOn(first)
+    }
+  }
+
   const counts = sel && g.has(sel) ? { c: g.kids(sel).length, p: g.parents(sel).length, o: g.links(sel).length, i: (back.get(sel) ?? []).length } : null
 
   const setMode = (m: Mode) => {
@@ -670,7 +869,7 @@ export default function MapView() {
       <div className="map" ref={wrapRef}>
         <canvas
           ref={canvasRef}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: hover ? 'pointer' : 'grab' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: knife ? 'crosshair' : hover ? 'pointer' : 'grab' }}
           role="img"
           aria-label={t('tabs.map')}
           tabIndex={0}
@@ -700,7 +899,7 @@ export default function MapView() {
             else if (e.key === 'ArrowRight') (cam.current = { ...c, x: c.x + step }), redraw()
             else if (e.key === 'ArrowUp') (cam.current = { ...c, y: c.y - step }), redraw()
             else if (e.key === 'ArrowDown') (cam.current = { ...c, y: c.y + step }), redraw()
-            else if (e.key === 'Escape') setSel(null)
+            else if (e.key === 'Escape') knife ? setKnife(false) : setSel(null)
             else return
             e.preventDefault()
             setCamVer((v) => v + 1)
@@ -766,7 +965,7 @@ export default function MapView() {
                 <div className="seg">
                   <button
                     onClick={() => {
-                      delete cache[mode === 'both' ? 'tree' : mode]
+                      shapeCache.clear()
                       setLayoutVer((v) => v + 1)
                       fitted.current = ''
                     }}
@@ -775,6 +974,9 @@ export default function MapView() {
                   </button>
                 </div>
               )}
+              <button className={'btn mfbtn' + (nActive ? ' on' : '')} aria-expanded={panel} onClick={() => setPanel((v) => !v)}>
+                {nActive ? t('map.filtersN', { n: nActive }) : t('map.filters')}
+              </button>
               {scopeId && (
                 <span className="mscope">
                   <span className="dot" style={{ background: g.color(scopeId) }} />
@@ -817,12 +1019,168 @@ export default function MapView() {
             </div>
           )}
         </div>
+        {knife && (
+          <div className="pban mknife">
+            <span>{show.tree ? t('map.knifeHint') : t('map.knifeNoTree')}</span>
+            <button className="btn" onClick={() => setKnife(false)}>
+              {t('map.knifeDone')}
+            </button>
+          </div>
+        )}
+        {panel && !knife && (
+          <div className="mfilter" role="dialog" aria-label={t('map.filters')}>
+            <div className="mh">
+              <b>{t('map.filters')}</b>
+              <button className="ib" aria-label={t('common.close')} onClick={() => setPanel(false)}>
+                ×
+              </button>
+            </div>
+            <label className="mfl">{t('map.find')}</label>
+            <input
+              className="mfind"
+              value={query}
+              placeholder={t('map.findPh')}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && findGo()}
+            />
+            {query.trim() && spot && <div className="note-s">{t('search.hits', { n: spot.size })}</div>}
+            <label className="mfl">{t('map.level')}</label>
+            <div className="seg">
+              {[1, 2, 3, 4].map((n) => (
+                <button key={n} aria-pressed={filter.level === n} onClick={() => setFilter({ level: n })}>
+                  {n === 1 ? '1' : '1–' + n}
+                </button>
+              ))}
+              <button aria-pressed={!filter.level} onClick={() => setFilter({ level: null })}>
+                {t('map.levelAll')}
+              </button>
+            </div>
+            {!scope && (
+              <>
+                <label className="mfl">{t('map.branches')}</label>
+                <div className="chips">
+                  {g.top().map((tp) => (
+                    <button key={tp} className="chip" aria-pressed={filter.branches.includes(tp)} onClick={() => setFilter({ branches: toggleIn(filter.branches, tp) })}>
+                      <span className="dot" style={{ background: g.color(tp) }} />
+                      {g.title(tp)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <label className="mfl">{t('map.tags')}</label>
+            <div className="chips">
+              {tags.length ? (
+                tags.slice(0, 40).map((tg) => (
+                  <button key={tg} className="chip" aria-pressed={filter.tags.includes(tg)} onClick={() => setFilter({ tags: toggleIn(filter.tags, tg) })}>
+                    #{tg}
+                  </button>
+                ))
+              ) : (
+                <span className="note-s">{t('map.noTags')}</span>
+              )}
+            </div>
+            <label className="mfl">{t('map.modified')}</label>
+            <div className="seg">
+              {([null, 7, 30, 365] as const).map((n) => (
+                <button key={String(n)} aria-pressed={filter.days === n} onClick={() => setFilter({ days: n })}>
+                  {n ? t('map.days' + n) : t('map.off')}
+                </button>
+              ))}
+            </div>
+            <label className="mfl">{t('map.linesHide')}</label>
+            <div className="seg">
+              {(['tree', 'shared', 'refs'] as const).map((k) => (
+                <button key={k} aria-pressed={!filter.hide[k]} onClick={() => setFilter({ hide: { ...filter.hide, [k]: !filter.hide[k] } })}>
+                  {t(k === 'tree' ? 'map.lineH' : k === 'shared' ? 'map.lineS' : 'map.lineL')}
+                </button>
+              ))}
+            </div>
+            <div className="mfrow">
+              <button
+                className="btn"
+                onClick={() => {
+                  setKnife(true)
+                  setPanel(false)
+                }}
+              >
+                {t('map.knife')}
+              </button>
+            </div>
+            {filter.cut.length > 0 && (
+              <>
+                <label className="mfl">{t('map.cutList')}</label>
+                <div className="chips">
+                  {filter.cut.map((id) => (
+                    <span key={id} className="chip">
+                      <span className="dot" style={{ background: g.has(id) ? g.color(id) : 'var(--mut)' }} />
+                      {g.has(id) ? g.title(id) : '?'}
+                      <button aria-label={t('map.restore')} title={t('map.restore')} onClick={() => setFilter({ cut: filter.cut.filter((x) => x !== id) })}>
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <button className="btn ghost" onClick={() => setFilter({ cut: [] })}>
+                    {t('map.restoreAll')}
+                  </button>
+                </div>
+              </>
+            )}
+            <label className="mfl">{t('map.templates')}</label>
+            <div className="chips">
+              {templates.length ? (
+                templates.map((tp, i) => (
+                  <span key={tp.name + i} className="chip">
+                    <button className="chipmain" onClick={() => setDesk({ mapFilter: normFilter(tp.f) })}>
+                      {tp.name}
+                    </button>
+                    <button aria-label={t('common.delete')} title={t('common.delete')} onClick={() => setDesk({ mapTemplates: templates.filter((_, j) => j !== i) })}>
+                      ×
+                    </button>
+                  </span>
+                ))
+              ) : (
+                <span className="note-s">{t('map.noTemplates')}</span>
+              )}
+            </div>
+            <form
+              className="mfrow"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const name = tplName.trim()
+                if (!name) return
+                setDesk({ mapTemplates: [...templates.filter((x) => x.name !== name), { name, f: filter }] })
+                setTplName('')
+              }}
+            >
+              <input className="mfind" value={tplName} placeholder={t('map.templateName')} aria-label={t('map.templateName')} onChange={(e) => setTplName(e.target.value)} />
+              <button className="btn" type="submit" disabled={!tplName.trim()}>
+                {t('map.saveTemplate')}
+              </button>
+            </form>
+            {nActive > 0 && (
+              <div className="mfrow">
+                <button className="btn ghost" onClick={() => setDesk({ mapFilter: null })}>
+                  {t('map.clear')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {large && !mapPick && (
           <div className="pban" style={{ position: 'absolute', top: 64, left: 10, zIndex: 3, fontSize: 13 }}>
             {t('map.large')}
           </div>
         )}
+        {desk.legend === false ? (
+          <button className="legbtn" aria-label={t('map.legendShow')} title={t('map.legendShow')} aria-hidden={narrow} onClick={() => setDesk({ legend: true })}>
+            ?
+          </button>
+        ) : (
         <div className="legend" aria-hidden={narrow}>
+          <button className="ib legx" aria-label={t('map.legendHide')} title={t('map.legendHide')} onClick={() => setDesk({ legend: false })}>
+            ×
+          </button>
           {show.tree && (
             <div>
               <i style={{ borderTop: `3px solid ${colors.branch[0]}` }} />
@@ -844,6 +1202,7 @@ export default function MapView() {
           {mode === 'free' && <div className="note-s">{t('map.dragHint')}</div>}
           {large && <div className="note-s">{t('map.cluster', { n: '…' })}</div>}
         </div>
+        )}
         {sel && g.has(sel) && counts && !mapPick && (
           <div className="info" role="dialog" aria-label={g.title(sel)}>
             <div className="mh" style={{ marginBottom: 0 }}>

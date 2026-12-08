@@ -2,6 +2,7 @@
 // with a selector and re-render when the selected value changes.
 import { useSyncExternalStore, useRef } from 'react'
 import type { Graph, Settings } from '../api'
+import type { MapFilter, MapTemplate } from '../map/filter'
 
 export type View = 'pages' | 'map' | 'tree' | 'search' | 'settings'
 
@@ -32,6 +33,10 @@ export interface Desk {
   own: boolean | null
   /** the map shows only this page's branch (null = everything) */
   scope: string | null
+  /** map filters, the saved filter templates and whether the legend is open */
+  mapFilter?: Partial<MapFilter> | null
+  mapTemplates?: MapTemplate[]
+  legend?: boolean
 }
 
 export const DESK_KEY = 'mb.desk'

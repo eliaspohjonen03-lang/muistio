@@ -207,7 +207,8 @@
     "counts": "{c} subpages · {p} parents · {o} references out · {i} in",
     "near": "Search the neighbourhood",
     "cluster": "{n} pages – click to open",
-    "large": "Large set: showing top levels and the neighbourhood of the selected page."
+    "large": "Large set: showing top levels and the neighbourhood of the selected page.",
+    "filters": "Filters", "filtersN": "Filters · {n}", "find": "Find on map", "findPh": "Page title…", "level": "Levels", "levelAll": "All", "branches": "Branches", "tags": "Tags", "noTags": "No tags", "modified": "Modified", "days7": "7 d", "days30": "30 d", "days365": "1 y", "off": "All", "linesHide": "Lines", "knife": "✂ Knife", "knifeHint": "Draw a line across a hierarchy line: the branch from that point down is hidden.", "knifeDone": "Done", "knifeNoTree": "The knife cuts hierarchy lines – turn Hierarchy on.", "cutList": "Cut branches", "restore": "Restore", "restoreAll": "Restore all", "templates": "Templates", "templateName": "Template name", "saveTemplate": "Save as template", "noTemplates": "Save the current filters as a template to get them back with one click.", "clear": "Clear filters", "hidden": "{n} hidden", "legend": "Legend", "legendHide": "Hide legend", "legendShow": "Show legend", "cutDone": "Cut: {name}"
   },
   "search": {
     "placeholder": "Search: words, #tag, under:, link:, near:, has:",

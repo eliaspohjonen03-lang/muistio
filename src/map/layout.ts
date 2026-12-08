@@ -23,102 +23,175 @@ export function primaryKids(g: G, id: string | null): string[] {
   return g.kids(id).filter((k) => g.primary(k) === id)
 }
 
+/** Minimum distance along the arc between neighbouring pages (world units ≈ px at zoom 1). */
+const GAP = 34
+const GAP_TOP = 56
+/** Widest fan a page may spread its subpages over (the first level from the centre may use the whole circle). */
+const FAN = (160 * Math.PI) / 180
+
 /**
- * Radial tree: root in the middle, levels on rings. Each subtree gets an angle
- * proportional to its number of leaves. Siblings are ordered by the barycentre
- * of their references (two passes), which reduces crossings of reference lines
- * while keeping every page inside its parent's sector.
+ * Radial fan tree, the shared core of the hierarchy layouts. The centre is
+ * either the virtual root (top-level pages around it) or one branch root.
+ * Every subtree gets an angle proportional to its number of leaves, so sectors
+ * never overlap and hierarchy lines do not cross. The distance to the next
+ * level is chosen per parent: far enough that neighbouring subpages are at
+ * least GAP apart on their arc, so a page with 20 subpages gets longer arms
+ * than one with three. A sector wider than FAN is narrowed and the angle it
+ * gives up goes to its siblings, so no part of the circle is left empty.
  */
-export function radial(g: G): Pos {
+function fan(g: G, roots: string[], kidsOf: (id: string) => string[], center: [number, number] | null): Pos {
   const leaves = new Map<string, number>()
-  const count = (id: string | null, seen: Set<string>): number => {
-    const ks = primaryKids(g, id).filter((k) => !seen.has(k))
-    if (!ks.length) return 1
-    let n = 0
-    for (const k of ks) {
-      seen.add(k)
-      n += count(k, seen)
-    }
-    if (id) leaves.set(id, n)
+  const count = (id: string, seen: Set<string>): number => {
+    const ks = kidsOf(id).filter((k) => !seen.has(k))
+    ks.forEach((k) => seen.add(k))
+    const n = ks.length ? ks.reduce((s, k) => s + count(k, seen), 0) : 1
+    leaves.set(id, n)
     return n
   }
-  const total = count(null, new Set())
-  void total
-  let order = new Map<string | null, string[]>()
-  const kidsOf = (id: string | null) => order.get(id) ?? primaryKids(g, id)
-  let pos: Pos = {}
-  const place = () => {
-    const out: Pos = {}
-    const seen = new Set<string>()
-    const walk = (id: string | null, a0: number, a1: number, depth: number) => {
-      // Children stay in front of their parent: on the next ring they may spread
-      // only over the angle that ring can reach without crossing the parent's
-      // ring (2·acos(r/(r+1))). Without this, a lone big branch got almost the
-      // whole circle and its subpages were flung all around the map.
-      if (id !== null && depth > 0) {
-        const cap = 2 * Math.acos(depth / (depth + 1))
-        if (a1 - a0 > cap) {
-          const m = (a0 + a1) / 2
-          a0 = m - cap / 2
-          a1 = m + cap / 2
-        }
+  const seen0 = new Set<string>(roots)
+  roots.forEach((r) => count(r, seen0))
+
+  // Angles for siblings: proportional to weight, none wider than `cap`;
+  // what a capped sibling gives up is shared among the others (water filling).
+  const share = (ws: number[], total: number, cap: number) => {
+    const out = ws.map(() => 0)
+    let free = ws.map((_, i) => i)
+    let left = total
+    for (let round = 0; round < ws.length && free.length; round++) {
+      const sum = free.reduce((s, i) => s + ws[i], 0) || 1
+      const over = free.filter((i) => (left * ws[i]) / sum > cap)
+      if (!over.length) {
+        for (const i of free) out[i] = (left * ws[i]) / sum
+        return out
       }
-      const ks = kidsOf(id).filter((k) => !seen.has(k))
-      const tot = ks.reduce((s, k) => s + (leaves.get(k) ?? 1), 0)
-      let a = a0
-      for (const k of ks) {
-        seen.add(k)
-        const span = ((a1 - a0) * (leaves.get(k) ?? 1)) / Math.max(1, tot)
-        const mid = a + span / 2
-        const r = (depth + 1) * RING
-        out[k] = [Math.cos(mid) * r, Math.sin(mid) * r]
-        walk(k, a, a + span, depth + 1)
-        a += span
-      }
+      for (const i of over) (out[i] = cap), (left -= cap)
+      free = free.filter((i) => !over.includes(i))
     }
-    walk(null, -Math.PI / 2, (3 * Math.PI) / 2, 0)
     return out
   }
-  pos = place()
+
+  // Room a page needs from its neighbours on its arc: labels are horizontal, so
+  // where the arc runs sideways (above and below the centre) neighbours need
+  // the label's width, where it runs up and down only a line's height.
+  const need = (id: string, theta: number, gap: number, px: number) => {
+    const w = Math.min(24, g.title(id).length) * px + 14
+    const s2 = Math.sin(theta) ** 2
+    return gap + Math.max(0, w - gap) * s2 * 0.3
+  }
+
+  let order = new Map<string | null, string[]>()
+  const ordered = (id: string | null, ks: string[]) => order.get(id) ?? ks
+
+  const place = () => {
+    const out: Pos = {}
+    const seen = new Set<string>(roots)
+    const c = center ?? [0, 0]
+    // the first ring: the whole circle
+    const top = ordered(null, roots)
+    const tw = top.map((k) => (leaves.get(k) ?? 1) + 4)
+    const tspan = share(tw, Math.PI * 2, center ? Math.PI * 2 : FAN + 0.4)
+    let r1 = 0
+    if (top.length > 1) {
+      r1 = RING * (top.length > 3 ? 1.8 : 1)
+      let a = -Math.PI / 2
+      top.forEach((k, i) => {
+        r1 = Math.max(r1, need(k, a + tspan[i] / 2, GAP_TOP, 8.5) / Math.min(tspan[i], Math.PI))
+        a += tspan[i]
+      })
+      r1 = Math.min(r1, RING * 3)
+    }
+    if (center) out[roots[0]] = c
+    const walk = (id: string, rp: number, a0: number, a1: number) => {
+      const ks = ordered(id, kidsOf(id).filter((k) => !seen.has(k)))
+      if (!ks.length) return
+      ks.forEach((k) => seen.add(k))
+      const width = a1 - a0
+      const ws = ks.map((k) => leaves.get(k) ?? 1)
+      const spans = share(ws, width, FAN)
+      const used = spans.reduce((s, x) => s + x, 0)
+      // the smallest slot decides how far out the subpages must go
+      let a = (a0 + a1) / 2 - used / 2
+      let r = rp + RING * (rp === 0 ? 1 : 0.8)
+      let a2 = a
+      ks.forEach((k, i) => {
+        r = Math.max(r, need(k, a2 + spans[i] / 2, GAP, 7) / Math.max(spans[i], 1e-3))
+        a2 += spans[i]
+      })
+      r = Math.min(r, rp + RING * 2.5)
+      ks.forEach((k, i) => {
+        const mid = a + spans[i] / 2
+        out[k] = [c[0] + Math.cos(mid) * r, c[1] + Math.sin(mid) * r]
+        walk(k, r, a, a + spans[i])
+        a += spans[i]
+      })
+    }
+    if (center) walk(roots[0], 0, -Math.PI / 2, (3 * Math.PI) / 2)
+    else {
+      let a = -Math.PI / 2
+      top.forEach((k, i) => {
+        const mid = a + tspan[i] / 2
+        out[k] = [Math.cos(mid) * r1, Math.sin(mid) * r1]
+        walk(k, r1, a, a + tspan[i])
+        a += tspan[i]
+      })
+    }
+    return out
+  }
+
+  let pos = place()
+  // Siblings ordered by the mean direction of the pages they reference (two
+  // passes): fewer reference lines across the map, each page still inside its
+  // parent's sector.
+  const c = center ?? [0, 0]
   const angle = (id: string) => {
     const p = pos[id]
-    return p ? Math.atan2(p[1], p[0]) : 0
+    return p ? Math.atan2(p[1] - c[1], p[0] - c[0]) : 0
   }
   for (let pass = 0; pass < 2; pass++) {
     const next = new Map<string | null, string[]>()
-    const visit = (id: string | null, seen: Set<string>) => {
-      const ks = kidsOf(id).filter((k) => !seen.has(k))
-      ks.forEach((k) => seen.add(k))
-      if (ks.length > 1) {
-        const base = ks.map((k) => angle(k))
-        const bary = ks.map((k, i) => {
-          const nb = [...g.links(k), ...g.backlinks(k)].filter((x) => pos[x])
-          if (!nb.length) return base[i]
-          // mean direction of neighbours, unwrapped near the sibling's own angle
-          let s = 0
-          for (const x of nb) {
-            let d = angle(x) - base[i]
-            while (d > Math.PI) d -= 2 * Math.PI
-            while (d < -Math.PI) d += 2 * Math.PI
-            s += d
-          }
-          return base[i] + (0.5 * s) / nb.length
-        })
-        const idx = ks.map((_, i) => i).sort((a, b) => bary[a] - bary[b] || a - b)
-        next.set(id, idx.map((i) => ks[i]))
-      } else next.set(id, ks)
-      for (const k of ks) visit(k, seen)
+    const seen = new Set<string>(roots)
+    const sortKids = (ks: string[]) => {
+      if (ks.length < 2) return ks
+      const base = ks.map((k) => angle(k))
+      const bary = ks.map((k, i) => {
+        const nb = [...g.links(k), ...g.backlinks(k)].filter((x) => pos[x])
+        if (!nb.length) return base[i]
+        let s = 0
+        for (const x of nb) {
+          let d = angle(x) - base[i]
+          while (d > Math.PI) d -= 2 * Math.PI
+          while (d < -Math.PI) d += 2 * Math.PI
+          s += d
+        }
+        return base[i] + (0.5 * s) / nb.length
+      })
+      const idx = ks.map((_, i) => i).sort((a, b) => bary[a] - bary[b] || a - b)
+      return idx.map((i) => ks[i])
     }
-    visit(null, new Set())
+    if (!center) next.set(null, sortKids(ordered(null, roots)))
+    const visit = (id: string) => {
+      const ks = ordered(id, kidsOf(id).filter((k) => !seen.has(k)))
+      ks.forEach((k) => seen.add(k))
+      next.set(id, sortKids(ks))
+      for (const k of ks) visit(k)
+    }
+    roots.forEach(visit)
     order = next
     pos = place()
   }
   return pos
 }
 
+/** Hierarchy of the whole vault (or of the pages in `only`): top-level pages around the centre. */
+export function radial(g: G, only?: Set<string>): Pos {
+  const keep = (k: string) => !only || only.has(k)
+  const top = g.top().filter(keep)
+  return fan(g, top, (id) => primaryKids(g, id).filter(keep), null)
+}
+
 type Edge = [string, string]
 
-function segCross(a: [number, number], b: [number, number], c: [number, number], d: [number, number]) {
+export function segCross(a: [number, number], b: [number, number], c: [number, number], d: [number, number]) {
   const o = (p: [number, number], q: [number, number], r: [number, number]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
   return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b)
 }
@@ -346,44 +419,15 @@ export function branchScope(g: G, root: string, back: Map<string, string[]>, wit
 }
 
 /** Radial layout of a branch: its root in the middle, linked outside pages on a ring around it. */
-export function branchRadial(g: G, s: Scope, back: Map<string, string[]>): Pos {
-  const pos: Pos = { [s.root]: [0, 0] }
-  const leaves = new Map<string, number>()
-  const count = (id: string): number => {
-    const ks = s.kids.get(id) ?? []
-    const n = ks.length ? ks.reduce((a, k) => a + count(k), 0) : 1
-    leaves.set(id, n)
-    return n
-  }
-  count(s.root)
-  let maxD = 0
-  const walk = (id: string, a0: number, a1: number, depth: number) => {
-    if (depth > 0) {
-      const cap = 2 * Math.acos(depth / (depth + 1))
-      if (a1 - a0 > cap) {
-        const m = (a0 + a1) / 2
-        a0 = m - cap / 2
-        a1 = m + cap / 2
-      }
-    }
-    const ks = s.kids.get(id) ?? []
-    const tot = ks.reduce((a, k) => a + (leaves.get(k) ?? 1), 0)
-    let a = a0
-    for (const k of ks) {
-      const span = ((a1 - a0) * (leaves.get(k) ?? 1)) / Math.max(1, tot)
-      const mid = a + span / 2
-      const r = (depth + 1) * RING
-      pos[k] = [Math.cos(mid) * r, Math.sin(mid) * r]
-      maxD = Math.max(maxD, depth + 1)
-      walk(k, a, a + span, depth + 1)
-      a += span
-    }
-  }
-  walk(s.root, -Math.PI / 2, (3 * Math.PI) / 2, 0)
+export function branchRadial(g: G, s: Scope, back: Map<string, string[]>, only?: Set<string>): Pos {
+  const keep = (k: string) => !only || only.has(k)
+  const pos: Pos = fan(g, [s.root], (id) => (s.kids.get(id) ?? []).filter(keep), [0, 0])
+  let rmax = 0
+  for (const p of Object.values(pos)) rmax = Math.max(rmax, Math.hypot(p[0], p[1]))
   // outside pages: on a ring beyond the branch, towards the pages they connect to
-  const out = [...s.outside]
+  const out = [...s.outside].filter(keep)
   if (out.length) {
-    const R = (maxD + 1.2) * RING
+    const R = rmax + RING * 1.2
     const want = out.map((x, i) => {
       let sx = 0
       let sy = 0

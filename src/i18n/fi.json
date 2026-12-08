@@ -78,7 +78,8 @@
     "legendChild": "alaosio (hierarkia)", "legendShared": "sama alaosio myös toisella sivulla",
     "legendLink": "viittaus – himmeä, korostuu kun osoitat tai valitset sivun", "dragHint": "Vedä sivuja haluamiisi paikkoihin.",
     "root": "ylin taso", "counts": "{c} alaosiota · {p} yläsivua · {o} viittausta ulos · {i} sisään", "near": "Hae lähiympäristö",
-    "cluster": "{n} sivua – avaa klikkaamalla", "large": "Suuri aineisto: näytetään ylimmät tasot ja valitun sivun lähiympäristö."
+    "cluster": "{n} sivua – avaa klikkaamalla", "large": "Suuri aineisto: näytetään ylimmät tasot ja valitun sivun lähiympäristö.",
+    "filters": "Suodattimet", "filtersN": "Suodattimet · {n}", "find": "Etsi kartalta", "findPh": "Sivun nimi…", "level": "Tasot", "levelAll": "Kaikki", "branches": "Haarat", "tags": "Tagit", "noTags": "Ei tageja", "modified": "Muokattu", "days7": "7 pv", "days30": "30 pv", "days365": "1 v", "off": "Kaikki", "linesHide": "Viivat", "knife": "✂ Veitsi", "knifeHint": "Vedä viiva hierarkiaviivan yli: haara risteyskohdasta alaspäin piilotetaan.", "knifeDone": "Valmis", "knifeNoTree": "Veitsi leikkaa hierarkiaviivoja – laita Hierarkia päälle.", "cutList": "Leikatut haarat", "restore": "Palauta", "restoreAll": "Palauta kaikki", "templates": "Pohjat", "templateName": "Pohjan nimi", "saveTemplate": "Tallenna pohjaksi", "noTemplates": "Tallenna nykyiset suodattimet pohjaksi, niin saat ne myöhemmin yhdellä klikkauksella.", "clear": "Tyhjennä suodattimet", "hidden": "{n} piilossa", "legend": "Selite", "legendHide": "Piilota selite", "legendShow": "Näytä selite", "cutDone": "Leikattu: {name}"
   },
   "search": {
     "placeholder": "Hae: sanoja, #tagi, under:, link:, near:, has:", "recent": "Viimeksi avatut", "hits": "{n} osumaa", "ms": "{ms} ms",
