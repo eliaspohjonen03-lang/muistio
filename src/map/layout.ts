@@ -28,8 +28,6 @@ const GAP = 34
 const GAP_TOP = 56
 /** Widest fan a page may spread its subpages over (the first level from the centre may use the whole circle). */
 const FAN = (160 * Math.PI) / 180
-/** Largest angle between a hierarchy line and the straight-out direction from the centre. */
-const BEND = (65 * Math.PI) / 180
 
 /**
  * Radial fan tree, the shared core of the hierarchy layouts. The centre is
@@ -84,130 +82,63 @@ function fan(g: G, roots: string[], kidsOf: (id: string) => string[], center: [n
   let order = new Map<string | null, string[]>()
   const ordered = (id: string | null, ks: string[]) => order.get(id) ?? ks
 
-  const place = (step: number) => {
+  const place = () => {
     const out: Pos = {}
-    let bad = 0
-    const c = center ?? [0, 0]
-    // 1) sectors: every page gets an angle range proportional to its leaves,
-    //    nested inside its parent's range, level by level
-    type N = { id: string; par: string | null; s0: number; s1: number }
-    const levels: N[][] = []
     const seen = new Set<string>(roots)
+    const c = center ?? [0, 0]
+    // the first ring: the whole circle
     const top = ordered(null, roots)
     const tw = top.map((k) => (leaves.get(k) ?? 1) + 4)
     const tspan = share(tw, Math.PI * 2, center ? Math.PI * 2 : FAN + 0.4)
-    let lvl: N[] = []
-    if (center) lvl = [{ id: roots[0], par: null, s0: -Math.PI / 2, s1: (3 * Math.PI) / 2 }]
+    let r1 = 0
+    if (top.length > 1) {
+      r1 = RING * (top.length > 3 ? 1.8 : 1)
+      let a = -Math.PI / 2
+      top.forEach((k, i) => {
+        r1 = Math.max(r1, need(k, a + tspan[i] / 2, GAP_TOP, 8.5) / Math.min(tspan[i], Math.PI))
+        a += tspan[i]
+      })
+      r1 = Math.min(r1, RING * 3)
+    }
+    if (center) out[roots[0]] = c
+    const walk = (id: string, rp: number, a0: number, a1: number) => {
+      const ks = ordered(id, kidsOf(id).filter((k) => !seen.has(k)))
+      if (!ks.length) return
+      ks.forEach((k) => seen.add(k))
+      const width = a1 - a0
+      const ws = ks.map((k) => leaves.get(k) ?? 1)
+      const spans = share(ws, width, FAN)
+      const used = spans.reduce((s, x) => s + x, 0)
+      // the smallest slot decides how far out the subpages must go
+      let a = (a0 + a1) / 2 - used / 2
+      let r = rp + RING * (rp === 0 ? 1 : 0.8)
+      let a2 = a
+      ks.forEach((k, i) => {
+        r = Math.max(r, need(k, a2 + spans[i] / 2, GAP, 7) / Math.max(spans[i], 1e-3))
+        a2 += spans[i]
+      })
+      r = Math.min(r, rp + RING * 2.5)
+      ks.forEach((k, i) => {
+        const mid = a + spans[i] / 2
+        out[k] = [c[0] + Math.cos(mid) * r, c[1] + Math.sin(mid) * r]
+        walk(k, r, a, a + spans[i])
+        a += spans[i]
+      })
+    }
+    if (center) walk(roots[0], 0, -Math.PI / 2, (3 * Math.PI) / 2)
     else {
       let a = -Math.PI / 2
-      top.forEach((k, i) => (lvl.push({ id: k, par: null, s0: a, s1: a + tspan[i] }), (a += tspan[i])))
-    }
-    while (lvl.length) {
-      levels.push(lvl)
-      const nx: N[] = []
-      for (const n of lvl) {
-        const ks = ordered(n.id, kidsOf(n.id).filter((k) => !seen.has(k)))
-        if (!ks.length) continue
-        ks.forEach((k) => seen.add(k))
-        const spans = share(
-          ks.map((k) => leaves.get(k) ?? 1),
-          n.s1 - n.s0,
-          FAN,
-        )
-        const used = spans.reduce((s, x) => s + x, 0)
-        let a = (n.s0 + n.s1) / 2 - used / 2
-        ks.forEach((k, i) => (nx.push({ id: k, par: n.id, s0: a, s1: a + spans[i] }), (a += spans[i])))
-      }
-      lvl = nx
-    }
-    // 2) one ring per level, so lines of one level are equally long. Subpages
-    //    are drawn towards their parent's direction, no further sideways than
-    //    keeps their line within BEND of straight outwards: branches flow away
-    //    from the centre, never back towards it. Their sectors still steer the
-    //    levels below, so a branch widens gradually. Neighbours on a ring keep
-    //    room for their labels and the order of their parents (no crossings);
-    //    where that bends lines too much, the ring moves out.
-    // the top ring: far enough that the top pages have room on it
-    let r0 = 0
-    if (!center && levels[0].length > 1) {
-      r0 = RING * (levels[0].length > 3 ? 1.8 : 1)
-      levels[0].forEach((n, i) => (r0 = Math.max(r0, need(n.id, (n.s0 + n.s1) / 2, GAP_TOP, 8.5) / Math.min(tspan[i], Math.PI))))
-      r0 = Math.min(r0, RING * 3)
-    }
-    const ang = new Map<string, number>()
-    let Rp = 0
-    levels.forEach((L, d) => {
-      if (center && d === 0) {
-        out[roots[0]] = c
-        ang.set(roots[0], -Math.PI / 2)
-        return
-      }
-      const mids = L.map((n) => (n.s0 + n.s1) / 2)
-      const bend = (i: number, R: number, a: number) => {
-        const phi = ang.get(L[i].par!)!
-        const x = Math.cos(a - phi) * R - Rp
-        const y = Math.sin(a - phi) * R
-        return Math.abs(Math.atan2(y, x))
-      }
-      const angles = (R: number) => {
-        // wanted angles: each parent's subpages scaled into its window
-        const want = mids.slice()
-        if (Rp > 0) {
-          const dl = Math.max(0, BEND - Math.asin(Math.min(1, (Rp * Math.sin(BEND)) / R)))
-          for (let i = 0; i < L.length; ) {
-            let j = i
-            while (j < L.length && L[j].par === L[i].par) j++
-            const phi = ang.get(L[i].par!)!
-            let far = 0
-            for (let k = i; k < j; k++) far = Math.max(far, Math.abs(mids[k] - phi))
-            const s = far > dl ? dl / far : 1
-            for (let k = i; k < j; k++) want[k] = phi + (mids[k] - phi) * s
-            i = j
-          }
-        }
-        // closest order-keeping angles with room between neighbours (pool adjacent violators)
-        const gaps = L.map((n, i) => (i ? need(n.id, want[i], GAP, 7) / R : 0))
-        const cum: number[] = []
-        gaps.reduce((s, g, i) => ((cum[i] = s + g), s + g), 0)
-        const blocks: { sum: number; n: number }[] = []
-        for (let i = 0; i < L.length; i++) {
-          blocks.push({ sum: want[i] - cum[i], n: 1 })
-          while (blocks.length > 1) {
-            const b = blocks[blocks.length - 1]
-            const p = blocks[blocks.length - 2]
-            if (p.sum / p.n <= b.sum / b.n) break
-            p.sum += b.sum
-            p.n += b.n
-            blocks.pop()
-          }
-        }
-        const out: number[] = []
-        for (const b of blocks) for (let k = 0; k < b.n; k++) out.push(b.sum / b.n + cum[out.length])
-        return out
-      }
-      const R = center ? d * step : r0 + d * step
-      const as = angles(R)
-      if (L.length > 1 && as[L.length - 1] - as[0] + need(L[0].id, as[0], GAP, 7) / R > Math.PI * 2 + 1e-9) bad++
-      if (Rp > 0) L.forEach((_, i) => bend(i, R, as[i]) > BEND + 0.1 && bad++)
-      L.forEach((n, i) => {
-        ang.set(n.id, as[i])
-        out[n.id] = [c[0] + Math.cos(as[i]) * R, c[1] + Math.sin(as[i]) * R]
+      top.forEach((k, i) => {
+        const mid = a + tspan[i] / 2
+        out[k] = [Math.cos(mid) * r1, Math.sin(mid) * r1]
+        walk(k, r1, a, a + tspan[i])
+        a += tspan[i]
       })
-      Rp = R
-    })
-    return { out, bad }
+    }
+    return out
   }
 
-  // the shortest level step with which no line turns back towards the centre
-  // and no ring overlaps itself: every level as far from the previous one
-  const layout = () => {
-    let step = RING * 0.8
-    let r = place(step)
-    for (let i = 0; i < 30 && r.bad; i++) r = place((step *= 1.08))
-    return r.out
-  }
-
-  let pos = layout()
+  let pos = place()
   // Siblings ordered by the mean direction of the pages they reference (two
   // passes): fewer reference lines across the map, each page still inside its
   // parent's sector.
@@ -246,7 +177,7 @@ function fan(g: G, roots: string[], kidsOf: (id: string) => string[], center: [n
     }
     roots.forEach(visit)
     order = next
-    pos = layout()
+    pos = place()
   }
   return pos
 }
