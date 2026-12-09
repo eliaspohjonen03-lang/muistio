@@ -276,6 +276,44 @@ fn nested_folders_renamed_outside_the_app_open_fine() {
     assert_eq!(t.ws.title(&c), "Ala 2");
 }
 
+/// The released app and the trial app take turns with the same folder, each with an index of its own.
+#[test]
+fn two_apps_taking_turns_with_one_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(FsVaultStore::new(dir.path().join("vault")).unwrap());
+    let ia = dir.path().join("a.sqlite");
+    let ib = dir.path().join("b.sqlite");
+    let open = |ix: &std::path::Path, dev: &str| Workspace::open(store.clone(), Index::open(ix).unwrap(), dev).unwrap();
+    // the released app makes a tree
+    let mut a = open(&ia, "devaaaaaa1");
+    let top = a.create("Ylä", None, None, true, "").unwrap();
+    let k = a.create("Keski", Some(&top), None, true, "").unwrap();
+    let x = a.create("Ostoprosessi", Some(&k), None, true, "").unwrap();
+    let y = a.create("Ostajan rooli", Some(&x), None, true, "").unwrap();
+    let z = a.create("Toinen", Some(&top), None, true, "").unwrap();
+    drop(a);
+    // the trial app: renames, moves a subpage into another, detaches one, makes folders of pages
+    let mut b = open(&ib, "devbbbbbb1");
+    b.rename(&k, "Keskiosa").unwrap();
+    b.rename(&x, "Lineaarinen ostoprosessi").unwrap();
+    b.move_page(&y, Some(&x), Some(&z), None).unwrap();
+    let w = b.create("Uusi", Some(&y), None, true, "").unwrap();
+    b.move_page(&x, Some(&k), None, None).unwrap();
+    b.rename(&top, "Yläsivu").unwrap();
+    let paths: Vec<(String, String)> = [&top, &k, &x, &y, &z, &w].iter().map(|i| (i.to_string(), b.pages[*i].path.clone())).collect();
+    drop(b);
+    // the released app again, with its old index
+    let a = open(&ia, "devaaaaaa1");
+    assert!(a.open_problems.is_empty(), "{:?}", a.open_problems);
+    for (id, p) in &paths {
+        assert_eq!(&a.pages[id].path, p);
+    }
+    assert_eq!(a.title(&k), "Keskiosa");
+    assert_eq!(a.primary_parent(&y).as_deref(), Some(z.as_str()));
+    assert_eq!(a.primary_parent(&x), None);
+    assert_eq!(a.primary_parent(&w).as_deref(), Some(y.as_str()));
+}
+
 #[test]
 fn delete_detach_and_restore() {
     let mut t = setup();
