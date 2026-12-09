@@ -142,6 +142,40 @@ impl Workspace {
     // ------------------------------------------------------------------
 
     pub fn open(store: Arc<dyn VaultStore>, index: Index, device: &str) -> Result<Self> {
+        match Self::open_with(store.clone(), index, device, false) {
+            Ok(ws) => Ok(ws),
+            // The index (this app's own record of the folder) can be out of date in a way that makes
+            // following the changes fail. The files are what counts: read the folder afresh.
+            Err((e, Some(index))) => {
+                let _ = &e;
+                Self::open_with(store, index, device, true).map_err(|(e, _)| e)
+            }
+            Err((e, None)) => Err(e),
+        }
+    }
+
+    /// Change logs of other installations of the app (e.g. the trial version) in this folder:
+    /// when they have grown since this app last opened the folder, the folder was changed by another app.
+    fn others_signature(&self) -> String {
+        let mine = format!("{}.jsonl", self.device);
+        let mut v: Vec<String> = self
+            .store
+            .list(changelog::DIR)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| !e.is_dir && basename(&e.path) != mine)
+            .map(|e| format!("{}:{}", basename(&e.path), e.size))
+            .collect();
+        v.sort();
+        v.join(",")
+    }
+
+    fn open_with(
+        store: Arc<dyn VaultStore>,
+        index: Index,
+        device: &str,
+        fresh: bool,
+    ) -> std::result::Result<Self, (Error, Option<Index>)> {
         let mut ws = Workspace {
             store,
             index,
@@ -156,18 +190,31 @@ impl Workspace {
             last_snap: HashMap::new(),
             open_problems: vec![],
         };
-        ws.ensure_vault_json()?;
-        // a different vault in the same index file → rebuild
-        let root = ws.store.root_display();
-        if ws.index.kv_get("root").as_deref() != Some(root.as_str()) {
-            ws.index.clear()?;
-            ws.index.kv_set("root", &root)?;
+        let r = (|| -> Result<()> {
+            ws.ensure_vault_json()?;
+            // a different vault in the same index file, another app changed the folder since this
+            // app last had it open (its own record would be out of date), or asked to → read afresh
+            let root = ws.store.root_display();
+            let others = ws.others_signature();
+            if fresh
+                || ws.index.kv_get("root").as_deref() != Some(root.as_str())
+                || ws.index.kv_get("others").as_deref() != Some(others.as_str())
+            {
+                ws.index.clear()?;
+                ws.index.kv_set("root", &root)?;
+            }
+            for m in ws.index.load_all()? {
+                ws.insert_meta(m);
+            }
+            ws.open_problems = ws.reconcile()?.problems;
+            ws.index.kv_set("others", &ws.others_signature())?;
+            Ok(())
+        })();
+        match r {
+            Ok(()) => Ok(ws),
+            Err(e) if !fresh => Err((e, Some(ws.index))),
+            Err(e) => Err((e, None)),
         }
-        for m in ws.index.load_all()? {
-            ws.insert_meta(m);
-        }
-        ws.open_problems = ws.reconcile()?.problems;
-        Ok(ws)
     }
 
     fn ensure_vault_json(&mut self) -> Result<()> {
