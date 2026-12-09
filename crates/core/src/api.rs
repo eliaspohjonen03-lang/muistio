@@ -222,7 +222,9 @@ impl Api {
                 }))
             }),
             "page_save" => self.with_ws(|ws| {
-                let r = ws.save(arg(&a, "id")?, arg(&a, "body")?, opt(&a, "baseHash").unwrap_or("")).map_err(err)?;
+                let r = ws
+                    .save_from(arg(&a, "id")?, arg(&a, "body")?, opt(&a, "baseHash").unwrap_or(""), opt(&a, "baseBody"))
+                    .map_err(err)?;
                 Ok(serde_json::to_value(r).unwrap())
             }),
             "page_force_save" => self.with_ws(|ws| {

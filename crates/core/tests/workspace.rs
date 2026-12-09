@@ -356,6 +356,19 @@ fn history_changelog_and_rebuild() {
     // conflict detection
     let r = t.ws.save(&p, "kolmas\n", "deadbeef").unwrap();
     assert!(r.conflict.is_some());
+    // stale hash but the same text on disk: not a conflict
+    let r = t.ws.save(&p, "eka\n", "deadbeef").unwrap();
+    assert!(r.conflict.is_none());
+    // only the frontmatter changed meanwhile (e.g. colour): the edit is saved
+    let h = t.ws.pages[&p].hash.clone();
+    t.ws.set_color(&p, Some("red")).unwrap();
+    let r = t.ws.save_from(&p, "neljäs\n", &h, Some("eka\n")).unwrap();
+    assert!(r.conflict.is_none());
+    assert_eq!(body(&t, &p), "neljäs\n");
+    // the body changed on disk too: still a conflict
+    let r = t.ws.save_from(&p, "viides\n", &h, Some("eka\n")).unwrap();
+    assert!(r.conflict.is_some());
+    t.ws.save(&p, "eka\n", &t.ws.pages[&p].hash.clone()).unwrap();
     let log = changelog::read_all(t.store.as_ref(), "dev0000001");
     assert!(log.iter().any(|c| c.op == "create" && c.id == p));
     assert!(log

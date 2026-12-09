@@ -99,7 +99,8 @@ export const api = {
   createExample: (path: string) => call('vault_create_example', { path }),
   graph: () => call<Graph>('graph'),
   page: (id: string) => call<PageData>('page_get', { id }),
-  save: (id: string, body: string, baseHash: string) => call<SaveResult>('page_save', { id, body, baseHash }),
+  save: (id: string, body: string, baseHash: string, baseBody?: string) =>
+    call<SaveResult>('page_save', { id, body, baseHash, baseBody }),
   forceSave: (id: string, body: string) => call<SaveResult>('page_force_save', { id, body }),
   create: (a: { title: string; parent?: string | null; before?: string | null; embed?: boolean; body?: string }) =>
     call<{ id: string }>('page_create', a as any),

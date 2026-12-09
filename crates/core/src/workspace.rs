@@ -966,6 +966,22 @@ impl Workspace {
     /// Saves new body text. `base_hash` is the hash the editor started from;
     /// if the file changed on disk meanwhile, nothing is written.
     pub fn save(&mut self, id: &str, body: &str, base_hash: &str) -> Result<SaveResult> {
+        self.save_from(id, body, base_hash, None)
+    }
+
+    /// Like `save`, but also given the body text the editor started from.
+    /// The hash covers the whole file, frontmatter included, so the app's own
+    /// changes (colour, title, `modified`, rewritten links) or a sync tool
+    /// touching the file make it stale while the user is typing. That is only
+    /// a real conflict if the body on disk differs both from what the editor
+    /// started from and from what it now wants to write.
+    pub fn save_from(
+        &mut self,
+        id: &str,
+        body: &str,
+        base_hash: &str,
+        base_body: Option<&str>,
+    ) -> Result<SaveResult> {
         let meta = self
             .pages
             .get(id)
@@ -977,7 +993,8 @@ impl Workspace {
         let disk = self.read_text(id)?;
         let disk_hash = sha256_hex(disk.as_bytes());
         let mut doc = frontmatter::parse(&disk).map_err(|e| Error::Broken(e.0))?;
-        if !base_hash.is_empty() && disk_hash != base_hash {
+        let real_conflict = doc.body != body && base_body != Some(doc.body.as_str());
+        if !base_hash.is_empty() && disk_hash != base_hash && real_conflict {
             return Ok(SaveResult {
                 hash: disk_hash,
                 conflict: Some(doc.body),
