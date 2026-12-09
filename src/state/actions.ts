@@ -39,13 +39,24 @@ export async function boot() {
     try {
       const r = await api.openLast()
       vault = r?.root ?? null
-    } catch {
+      if (r) openProblems(r.problems)
+      else setState({ openError: translate(getState().lang, 'welcome.lastMissing', { path: s.vault }) })
+    } catch (e) {
       vault = null
+      setState({ openError: translate(getState().lang, 'welcome.lastFailed', { path: s.vault, msg: String(e) }) })
     }
   }
   if (vault) await afterOpen(vault)
   setState({ ready: true })
   if (isTauri) import('./updates').then((m) => m.autoCheck())
+}
+
+/** Files that could not be fixed when the folder was opened: the folder opened all the same; say which ones. */
+export function openProblems(problems: string[] | undefined) {
+  if (!problems?.length) return
+  const lang = getState().lang
+  const shown = problems.slice(0, 3).join('\n')
+  toast(translate(lang, 'welcome.problems', { n: String(problems.length), list: shown + (problems.length > 3 ? '\n…' : '') }), undefined, 20000)
 }
 
 export function applyTheme(theme: 'light' | 'dark') {

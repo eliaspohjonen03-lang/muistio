@@ -79,6 +79,8 @@ export interface State {
   freshId: string | null
   narrow: boolean
   update: null | { version: string; notes: string }
+  /** why the last notes folder could not be opened at start (shown on the welcome page) */
+  openError: string | null
   installing: boolean
   desk: Desk
   /** a just-created subpage whose name is edited in place */
@@ -107,6 +109,7 @@ let state: State = {
   freshId: null,
   narrow: false,
   update: null,
+  openError: null,
   installing: false,
   desk: loadDesk(),
   renameSub: null,

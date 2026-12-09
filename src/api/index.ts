@@ -94,8 +94,8 @@ export interface Version {
 export const api = {
   info: () => call<AppInfo>('app_info'),
   setSettings: (patch: Partial<Settings>) => call<boolean>('settings_set', { patch }),
-  openVault: (path: string) => call<{ pages: number; root: string }>('vault_open', { path }),
-  openLast: () => call<{ pages: number; root: string } | null>('vault_open_last'),
+  openVault: (path: string) => call<{ pages: number; root: string; problems?: string[] }>('vault_open', { path }),
+  openLast: () => call<{ pages: number; root: string; problems?: string[] } | null>('vault_open_last'),
   createExample: (path: string) => call('vault_create_example', { path }),
   graph: () => call<Graph>('graph'),
   page: (id: string) => call<PageData>('page_get', { id }),

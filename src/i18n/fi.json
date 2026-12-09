@@ -17,7 +17,7 @@
   "welcome": {
     "title": "Tervetuloa Mind Bankiin",
     "intro": "Muistiinpanot tallentuvat tavallisina Markdown-tiedostoina omaan kansioosi. Valitse kansio, jota sovellus käyttää.",
-    "choose": "Valitse muistiinpanokansio",
+    "lastMissing": "Edellistä muistiinpanokansiota ei löytynyt: {path}. Se on ehkä siirretty tai nimetty uudelleen – valitse se uudestaan.", "lastFailed": "Edellistä muistiinpanokansiota ei voitu avata: {path}\n{msg}", "problems": "Kansio avattiin, mutta {n} tiedostoa ei voitu korjata:\n{list}", "choose": "Valitse muistiinpanokansio",
     "example": "Luo esimerkkikansio",
     "pathLabel": "Kansion polku",
     "openPath": "Avaa kansio"

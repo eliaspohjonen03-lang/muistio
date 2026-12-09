@@ -107,6 +107,7 @@ impl Api {
         history::prune(ws.store.as_ref(), hd);
         trash::expire(ws.store.as_ref(), td);
         let n = ws.pages.len();
+        let problems = ws.open_problems.clone();
         *self.ws.lock().unwrap() = Some(ws);
         {
             let mut s = self.settings.lock().unwrap();
@@ -121,7 +122,7 @@ impl Api {
         })
         .ok();
         *self.watch.lock().unwrap() = handle;
-        Ok(json!({ "pages": n, "root": store.root_display() }))
+        Ok(json!({ "pages": n, "root": store.root_display(), "problems": problems }))
     }
 
     fn on_disk_change(&self) {

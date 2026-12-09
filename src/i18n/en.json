@@ -40,7 +40,7 @@
   "welcome": {
     "title": "Welcome to Mind Bank",
     "intro": "Notes are saved as plain Markdown files in a folder of your own. Choose the folder the app uses.",
-    "choose": "Choose notes folder",
+    "lastMissing": "The last notes folder was not found: {path}. It may have been moved or renamed – choose it again.", "lastFailed": "The last notes folder could not be opened: {path}\n{msg}", "problems": "The folder opened, but {n} files could not be fixed:\n{list}", "choose": "Choose notes folder",
     "example": "Create an example folder",
     "pathLabel": "Folder path",
     "openPath": "Open folder"

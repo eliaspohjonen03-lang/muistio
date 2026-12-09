@@ -252,6 +252,31 @@ fn external_folder_rename_keeps_structure() {
 }
 
 #[test]
+fn nested_folders_renamed_outside_the_app_open_fine() {
+    let mut t = setup();
+    let a = t.ws.create("Ylä", None, None, true, "").unwrap();
+    let b = t.ws.create("Keski", Some(&a), None, true, "").unwrap();
+    let c = t.ws.create("Ala", Some(&b), None, true, "").unwrap();
+    let _d = t.ws.create("Lehti", Some(&c), None, true, "").unwrap();
+    // in the file manager: the folder pages renamed inside their folders, on every level
+    t.store.rename("Ylä/Ylä.md", "Ylä/Ylä 2.md").unwrap();
+    t.store
+        .rename("Ylä/Keski/Keski.md", "Ylä/Keski/Keski 2.md")
+        .unwrap();
+    t.store
+        .rename("Ylä/Keski/Ala/Ala.md", "Ylä/Keski/Ala/Ala 2.md")
+        .unwrap();
+    t.ws.reconcile().unwrap();
+    assert_eq!(t.ws.title(&a), "Ylä 2");
+    assert_eq!(t.ws.title(&b), "Keski 2");
+    assert_eq!(t.ws.title(&c), "Ala 2");
+    assert_eq!(path(&t, &c), "Ylä 2/Keski 2/Ala 2/Ala 2.md");
+    // and the same once more with a fresh index (as another installation of the app would see it)
+    reopen(&mut t);
+    assert_eq!(t.ws.title(&c), "Ala 2");
+}
+
+#[test]
 fn delete_detach_and_restore() {
     let mut t = setup();
     let top = t.ws.create("Ylä", None, None, true, "").unwrap();

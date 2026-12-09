@@ -87,8 +87,6 @@ export function App() {
   const view = useStore((s) => s.view)
   const narrow = useStore((s) => s.narrow)
   const editing = useStore((s) => s.editing)
-  const update = useStore((s) => s.update)
-  const installing = useStore((s) => s.installing)
   const appRef = useRef<HTMLDivElement>(null)
   const firstKey = useStore((s) => s.panes[0]?.key ?? 0)
   const seenKey = useRef<number | null>(null)
@@ -202,6 +200,7 @@ export function App() {
     return (
       <>
         <Welcome />
+        <UpdateBanner />
         <Modals />
         <Toasts />
       </>
@@ -209,25 +208,7 @@ export function App() {
 
   const extras = (
     <>
-      {update && (
-        <div className="upd" role="status">
-          <b>{t('update.available', { v: update.version })}</b>
-          {update.notes && (
-            <details>
-              <summary>{t('settings.whatsNew')}</summary>
-              <div className="note-s" style={{ whiteSpace: 'pre-wrap', maxWidth: 360 }}>
-                {update.notes}
-              </div>
-            </details>
-          )}
-          <button className="btn" disabled={installing} onClick={install}>
-            {installing ? t('settings.installing') : t('update.install')}
-          </button>
-          <button className="btn ghost" onClick={() => setState({ update: null })}>
-            {t('update.later')}
-          </button>
-        </div>
-      )}
+      <UpdateBanner />
       <Modals />
       <Toasts />
     </>
@@ -274,5 +255,35 @@ export function App() {
       </button>
       {extras}
     </div>
+  )
+}
+
+/** "A new version is available" with install and later; also on the welcome page. */
+function UpdateBanner() {
+  const t = useT()
+  const update = useStore((s) => s.update)
+  const installing = useStore((s) => s.installing)
+  return (
+    <>
+      {update && (
+        <div className="upd" role="status">
+          <b>{t('update.available', { v: update.version })}</b>
+          {update.notes && (
+            <details>
+              <summary>{t('settings.whatsNew')}</summary>
+              <div className="note-s" style={{ whiteSpace: 'pre-wrap', maxWidth: 360 }}>
+                {update.notes}
+              </div>
+            </details>
+          )}
+          <button className="btn" disabled={installing} onClick={install}>
+            {installing ? t('settings.installing') : t('update.install')}
+          </button>
+          <button className="btn ghost" onClick={() => setState({ update: null })}>
+            {t('update.later')}
+          </button>
+        </div>
+      )}
+    </>
   )
 }

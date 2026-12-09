@@ -75,6 +75,9 @@ pub struct ReconcileReport {
     pub removed: Vec<String>,
     pub moved: Vec<String>,
     pub structure: bool,
+    /// Fixes that could not be made (the file, the operation and the reason); the rest of the vault still opens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
 }
 
 impl ReconcileReport {
@@ -115,6 +118,8 @@ pub struct Workspace {
     pub history_days: u32,
     pub trash_days: u32,
     last_snap: HashMap<String, i64>,
+    /// Fixes that could not be made when the vault was opened (shown to the user).
+    pub open_problems: Vec<String>,
 }
 
 fn lc(s: &str) -> String {
@@ -149,6 +154,7 @@ impl Workspace {
             history_days: 30,
             trash_days: 30,
             last_snap: HashMap::new(),
+            open_problems: vec![],
         };
         ws.ensure_vault_json()?;
         // a different vault in the same index file → rebuild
@@ -160,7 +166,7 @@ impl Workspace {
         for m in ws.index.load_all()? {
             ws.insert_meta(m);
         }
-        ws.reconcile()?;
+        ws.open_problems = ws.reconcile()?.problems;
         Ok(ws)
     }
 
@@ -1811,7 +1817,13 @@ impl Workspace {
                     let g = copy_root(&s.path);
                     let map = copy_groups.get(&g).cloned().unwrap_or_default();
                     let nid = map.get(&orig).cloned().unwrap_or_else(ids::new_id);
-                    let mut doc = frontmatter::parse(&s.text).map_err(|e| Error::Broken(e.0))?;
+                    let mut doc = match frontmatter::parse(&s.text) {
+                        Ok(d) => d,
+                        Err(e) => {
+                            rep.problems.push(format!("{}: {}", s.path, e.0));
+                            continue;
+                        }
+                    };
                     doc.body = markup::rewrite_refs(&doc.body, |t, l, _| {
                         map.get(t).map(|n| (n.clone(), l.map(String::from)))
                     });
@@ -1819,9 +1831,19 @@ impl Workspace {
                     fm.set("id", &nid);
                     // attachments named after the original id are copied with the new id
                     let text = doc.to_text();
-                    self.store.write(&s.path, text.as_bytes())?;
                     m.id = nid.clone();
-                    let mm = self.refresh_from_disk(&nid, &s.path)?;
+                    let mm = match self
+                        .store
+                        .write(&s.path, text.as_bytes())
+                        .map_err(Error::from)
+                        .and_then(|_| self.refresh_from_disk(&nid, &s.path))
+                    {
+                        Ok(mm) => mm,
+                        Err(e) => {
+                            rep.problems.push(format!("{}: {e}", s.path));
+                            continue;
+                        }
+                    };
                     let _ = changelog::append(
                         self.store.as_ref(),
                         &self.device,
@@ -1839,7 +1861,13 @@ impl Workspace {
                     while self.pages.contains_key(&nid) {
                         nid = ids::new_id();
                     }
-                    let mut doc = frontmatter::parse(&s.text).map_err(|e| Error::Broken(e.0))?;
+                    let mut doc = match frontmatter::parse(&s.text) {
+                        Ok(d) => d,
+                        Err(e) => {
+                            rep.problems.push(format!("{}: {}", s.path, e.0));
+                            continue;
+                        }
+                    };
                     let created = m.created.clone();
                     let fm = doc.fm.get_or_insert_with(Frontmatter::default);
                     let mut lines = vec![format!("id: {nid}")];
@@ -1852,8 +1880,18 @@ impl Workspace {
                     fm.lines.retain(|l| !l.starts_with("id:"));
                     lines.extend(fm.lines.drain(..));
                     fm.lines = lines;
-                    self.store.write(&s.path, doc.to_text().as_bytes())?;
-                    let mm = self.refresh_from_disk(&nid, &s.path)?;
+                    let mm = match self
+                        .store
+                        .write(&s.path, doc.to_text().as_bytes())
+                        .map_err(Error::from)
+                        .and_then(|_| self.refresh_from_disk(&nid, &s.path))
+                    {
+                        Ok(mm) => mm,
+                        Err(e) => {
+                            rep.problems.push(format!("{}: {e}", s.path));
+                            continue;
+                        }
+                    };
                     let _ = changelog::append(
                         self.store.as_ref(),
                         &self.device,
@@ -1885,31 +1923,46 @@ impl Workspace {
             }
         }
 
+        // The fixes below change files to match what was done outside the app. One that fails (a file
+        // locked by a sync program, a path that changed meanwhile …) is reported and skipped: the
+        // vault must still open.
+
         // folder-page fixups (renamed folder or renamed folder page)
-        for (id, folder, name) in fixups {
+        for (id, _, name) in fixups {
             if !self.pages.contains_key(&id) {
                 continue;
             }
+            // the page's folder as it is now: an outer folder may have been renamed by an earlier fixup
             let path = self.pages[&id].path.clone();
-            let parent = parent_dir(&folder).to_string();
-            let clean = names::sanitize(&name);
-            if basename(&folder) != clean {
-                let dest_name = self.unique_stem(&parent, &clean, Some(basename(&folder)));
-                let dest = join(&parent, &dest_name);
-                self.store.rename(&folder, &dest)?;
-                self.repath(&folder, &dest)?;
-                let inner = join(&dest, basename(&path));
-                let inner_new = join(&dest, &format!("{dest_name}.md"));
-                if inner != inner_new {
-                    self.store.rename(&inner, &inner_new)?;
-                    self.repath(&inner, &inner_new)?;
+            let folder = parent_dir(&path).to_string();
+            if folder.is_empty() {
+                continue;
+            }
+            let r = (|| -> Result<()> {
+                let parent = parent_dir(&folder).to_string();
+                let clean = names::sanitize(&name);
+                if basename(&folder) != clean {
+                    let dest_name = self.unique_stem(&parent, &clean, Some(basename(&folder)));
+                    let dest = join(&parent, &dest_name);
+                    self.store.rename(&folder, &dest)?;
+                    self.repath(&folder, &dest)?;
+                    let inner = join(&dest, basename(&path));
+                    let inner_new = join(&dest, &format!("{dest_name}.md"));
+                    if inner != inner_new {
+                        self.store.rename(&inner, &inner_new)?;
+                        self.repath(&inner, &inner_new)?;
+                    }
+                } else {
+                    let inner_new = join(&folder, &format!("{clean}.md"));
+                    if path != inner_new {
+                        self.store.rename(&path, &inner_new)?;
+                        self.repath(&path, &inner_new)?;
+                    }
                 }
-            } else {
-                let inner_new = join(&folder, &format!("{clean}.md"));
-                if path != inner_new {
-                    self.store.rename(&path, &inner_new)?;
-                    self.repath(&path, &inner_new)?;
-                }
+                Ok(())
+            })();
+            if let Err(e) = r {
+                rep.problems.push(format!("{path}: {e}"));
             }
         }
 
@@ -1920,11 +1973,15 @@ impl Workspace {
                 if names::sanitize(&m.title) != new_title {
                     let old_title = m.title.clone();
                     let t = new_title.clone();
-                    self.edit_doc(id, "rename", |d| {
-                        d.fm.get_or_insert_with(Frontmatter::default)
-                            .set("title", &t);
-                    })?;
-                    self.update_labels(id, &old_title)?;
+                    let r = self
+                        .edit_doc(id, "rename", |d| {
+                            d.fm.get_or_insert_with(Frontmatter::default)
+                                .set("title", &t);
+                        })
+                        .and_then(|_| self.update_labels(id, &old_title));
+                    if let Err(e) = r {
+                        rep.problems.push(format!("{}: {e}", m.path));
+                    }
                 }
             }
         }
@@ -1938,7 +1995,9 @@ impl Workspace {
             if let Some(op) = &old_parent {
                 if self.pages.contains_key(op) {
                     let i = id.clone();
-                    self.edit_body(op, |b| markup::remove_embed(b, &i))?;
+                    if let Err(e) = self.edit_body(op, |b| markup::remove_embed(b, &i)) {
+                        rep.problems.push(format!("{}: {e}", self.pages[op].path));
+                    }
                 }
             }
             needs_embed.push(id.clone());
@@ -1953,7 +2012,9 @@ impl Workspace {
                 if !self.child_ids(&p).contains(&id) {
                     let t = self.title(&id);
                     let i = id.clone();
-                    self.edit_body(&p, |b| markup::insert_embed(b, &i, &t, None))?;
+                    if let Err(e) = self.edit_body(&p, |b| markup::insert_embed(b, &i, &t, None)) {
+                        rep.problems.push(format!("{}: {e}", self.pages[&p].path));
+                    }
                 }
             }
         }

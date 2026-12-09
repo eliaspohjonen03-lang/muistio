@@ -141,11 +141,12 @@ fn entry_of(rel: String, md: &fs::Metadata) -> Entry {
     }
 }
 
-impl VaultStore for FsVaultStore {
-    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+/// The file operations themselves; the `VaultStore` impl below adds the path to every error.
+impl FsVaultStore {
+    fn raw_read(&self, path: &str) -> io::Result<Vec<u8>> {
         fs::read(self.abs(path))
     }
-    fn write(&self, path: &str, data: &[u8]) -> io::Result<()> {
+    fn raw_write(&self, path: &str, data: &[u8]) -> io::Result<()> {
         let target = self.abs(path);
         if let Some(dir) = target.parent() {
             fs::create_dir_all(dir)?;
@@ -171,7 +172,7 @@ impl VaultStore for FsVaultStore {
         }
         Ok(())
     }
-    fn append(&self, path: &str, data: &[u8]) -> io::Result<()> {
+    fn raw_append(&self, path: &str, data: &[u8]) -> io::Result<()> {
         let target = self.abs(path);
         if let Some(dir) = target.parent() {
             fs::create_dir_all(dir)?;
@@ -183,20 +184,20 @@ impl VaultStore for FsVaultStore {
         f.write_all(data)?;
         f.flush()
     }
-    fn exists(&self, path: &str) -> bool {
+    fn raw_exists(&self, path: &str) -> bool {
         self.abs(path).exists()
     }
-    fn is_dir(&self, path: &str) -> bool {
+    fn raw_is_dir(&self, path: &str) -> bool {
         self.abs(path).is_dir()
     }
-    fn stat(&self, path: &str) -> io::Result<Entry> {
+    fn raw_stat(&self, path: &str) -> io::Result<Entry> {
         let md = fs::metadata(self.abs(path))?;
         Ok(entry_of(path.to_string(), &md))
     }
-    fn mkdirs(&self, path: &str) -> io::Result<()> {
+    fn raw_mkdirs(&self, path: &str) -> io::Result<()> {
         fs::create_dir_all(self.abs(path))
     }
-    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+    fn raw_rename(&self, from: &str, to: &str) -> io::Result<()> {
         let (a, b) = (self.abs(from), self.abs(to));
         if a == b {
             return Ok(());
@@ -212,10 +213,10 @@ impl VaultStore for FsVaultStore {
         }
         fs::rename(a, b)
     }
-    fn remove_file(&self, path: &str) -> io::Result<()> {
+    fn raw_remove_file(&self, path: &str) -> io::Result<()> {
         fs::remove_file(self.abs(path))
     }
-    fn remove_dir_if_empty(&self, path: &str) -> io::Result<bool> {
+    fn raw_remove_dir_if_empty(&self, path: &str) -> io::Result<bool> {
         let p = self.abs(path);
         if !p.is_dir() {
             return Ok(false);
@@ -226,10 +227,10 @@ impl VaultStore for FsVaultStore {
         fs::remove_dir(p)?;
         Ok(true)
     }
-    fn remove_dir_all(&self, path: &str) -> io::Result<()> {
+    fn raw_remove_dir_all(&self, path: &str) -> io::Result<()> {
         fs::remove_dir_all(self.abs(path))
     }
-    fn list(&self, dir: &str) -> io::Result<Vec<Entry>> {
+    fn raw_list(&self, dir: &str) -> io::Result<Vec<Entry>> {
         let mut out = Vec::new();
         for e in fs::read_dir(self.abs(dir))? {
             let e = e?;
@@ -244,11 +245,61 @@ impl VaultStore for FsVaultStore {
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
-    fn display_path(&self, path: &str) -> String {
+    fn raw_display_path(&self, path: &str) -> String {
         self.abs(path).to_string_lossy().into_owned()
     }
-    fn root_display(&self) -> String {
+    fn raw_root_display(&self) -> String {
         self.root.to_string_lossy().into_owned()
+    }
+}
+
+/// Adds the vault path to an error, so that a failure says which file it was about.
+fn at<T>(what: impl std::fmt::Display, r: io::Result<T>) -> io::Result<T> {
+    r.map_err(|e| io::Error::new(e.kind(), format!("{what}: {e}")))
+}
+
+impl VaultStore for FsVaultStore {
+    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        at(path, self.raw_read(path))
+    }
+    fn write(&self, path: &str, data: &[u8]) -> io::Result<()> {
+        at(path, self.raw_write(path, data))
+    }
+    fn append(&self, path: &str, data: &[u8]) -> io::Result<()> {
+        at(path, self.raw_append(path, data))
+    }
+    fn exists(&self, path: &str) -> bool {
+        self.raw_exists(path)
+    }
+    fn is_dir(&self, path: &str) -> bool {
+        self.raw_is_dir(path)
+    }
+    fn stat(&self, path: &str) -> io::Result<Entry> {
+        at(path, self.raw_stat(path))
+    }
+    fn mkdirs(&self, path: &str) -> io::Result<()> {
+        at(path, self.raw_mkdirs(path))
+    }
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        at(format!("{from} → {to}"), self.raw_rename(from, to))
+    }
+    fn remove_file(&self, path: &str) -> io::Result<()> {
+        at(path, self.raw_remove_file(path))
+    }
+    fn remove_dir_if_empty(&self, path: &str) -> io::Result<bool> {
+        at(path, self.raw_remove_dir_if_empty(path))
+    }
+    fn remove_dir_all(&self, path: &str) -> io::Result<()> {
+        at(path, self.raw_remove_dir_all(path))
+    }
+    fn list(&self, dir: &str) -> io::Result<Vec<Entry>> {
+        at(if dir.is_empty() { "/" } else { dir }, self.raw_list(dir))
+    }
+    fn display_path(&self, path: &str) -> String {
+        self.raw_display_path(path)
+    }
+    fn root_display(&self) -> String {
+        self.raw_root_display()
     }
 }
 
