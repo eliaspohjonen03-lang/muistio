@@ -46,6 +46,22 @@ describe('map layout', () => {
       if (p) expect(r(id)).toBeGreaterThan(r(p))
     }
   })
+  it('lines flow outwards: none turns back towards the centre, and one level is one ring', () => {
+    const pos = radial(g)
+    const r = (id: string) => Math.hypot(pos[id][0], pos[id][1])
+    const ring = new Map<number, number>()
+    for (const id of g.all()) {
+      const d = g.depth(id)
+      if (!ring.has(d)) ring.set(d, r(id))
+      expect(r(id), id).toBeCloseTo(ring.get(d)!, 6)
+      const p = g.primary(id)
+      if (!p) continue
+      const out = [pos[p][0] / r(p), pos[p][1] / r(p)]
+      const line = [pos[id][0] - pos[p][0], pos[id][1] - pos[p][1]]
+      const cos = (out[0] * line[0] + out[1] * line[1]) / Math.hypot(line[0], line[1])
+      expect(cos, id).toBeGreaterThan(Math.cos((75 * Math.PI) / 180))
+    }
+  })
   it('is deterministic', () => {
     expect(radial(g)).toEqual(radial(g))
   })
