@@ -15,25 +15,33 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
           cache: npm
       - run: npm ci
+      # The tag and the key come in as environment variables, never pasted into the
+      # script itself, so that no tag name can run as PowerShell code.
       - name: Version from tag into tauri.conf.json and package.json
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
         run: |
-          $v = "${{ github.ref_name }}".TrimStart('v')
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Tag $env:TAG is not a version such as v1.2.3" }
+          $v = $env:TAG.Substring(1)
           $c = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $c.version = $v
-          $c.plugins.updater.pubkey = "${{ secrets.TAURI_UPDATER_PUBKEY }}"
+          $c.plugins.updater.pubkey = $env:UPDATER_PUBKEY
           if (-not $c.plugins.updater.pubkey) { throw "Secret TAURI_UPDATER_PUBKEY is missing (see README)" }
           $c | ConvertTo-Json -Depth 32 | Set-Content src-tauri/tauri.conf.json -Encoding utf8
           npm version $v --no-git-tag-version --allow-same-version
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -44,5 +52,5 @@ jobs:
           releaseBody: "Asennus: lataa Mind.Bank_*_x64-setup.exe. Windows SmartScreen voi varoittaa: Lisätietoja → Suorita silti."
           releaseDraft: false
           prerelease: false
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
           args: --bundles nsis

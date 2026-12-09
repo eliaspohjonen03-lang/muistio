@@ -1,0 +1,34 @@
+name: Audit
+
+# Known vulnerabilities in the locked npm and Rust dependencies: on every change
+# of a lockfile, and weekly, because advisories are published after the fact.
+
+on:
+  push:
+    paths: ["package-lock.json", "Cargo.lock", ".github/workflows/audit.yml"]
+  pull_request:
+    paths: ["package-lock.json", "Cargo.lock", ".github/workflows/audit.yml"]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: npm audit
+        run: npm audit --audit-level=moderate
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
