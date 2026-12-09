@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +89,25 @@ pub fn stem(p: &str) -> &str {
     b.strip_suffix(".md").unwrap_or(b)
 }
 
+/// A single file or folder name that cannot climb out of or jump past its
+/// folder on any platform: no separators (`/`, `\`), no drive or stream
+/// marker (`:`), not `.` or `..`. For names that arrive from outside (trash
+/// entries, history versions), checked before they become part of a path.
+pub fn is_plain_name(s: &str) -> bool {
+    !s.is_empty() && s != "." && s != ".." && !s.contains(['/', '\\', ':', '\0'])
+}
+
+/// One part of a vault path as the platform reads it: exactly one normal
+/// component. Refuses `..`, roots and drive prefixes, and on Windows also a
+/// backslash path (`..\x`, `C:\x`) and an alternate data stream (`a.md:s`).
+fn is_path_part(part: &str) -> bool {
+    if cfg!(windows) && part.contains(':') {
+        return false;
+    }
+    let mut c = Path::new(part).components();
+    matches!((c.next(), c.next()), (Some(Component::Normal(_)), None))
+}
+
 pub struct FsVaultStore {
     root: PathBuf,
 }
@@ -102,15 +121,21 @@ impl FsVaultStore {
     pub fn root(&self) -> &Path {
         &self.root
     }
-    fn abs(&self, p: &str) -> PathBuf {
+    /// The real path of a vault path. A path that would lead outside the
+    /// vault folder (`..`, an absolute path, a drive letter, a backslash path
+    /// on Windows) is an error, never silently rewritten.
+    fn abs(&self, p: &str) -> io::Result<PathBuf> {
         let mut pb = self.root.clone();
-        for part in p
-            .split('/')
-            .filter(|s| !s.is_empty() && *s != "." && *s != "..")
-        {
+        for part in p.split('/').filter(|s| !s.is_empty() && *s != ".") {
+            if !is_path_part(part) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "path leads outside the folder",
+                ));
+            }
             pb.push(part);
         }
-        pb
+        Ok(pb)
     }
     fn rel(&self, abs: &Path) -> Option<String> {
         let r = abs.strip_prefix(&self.root).ok()?;
@@ -144,10 +169,10 @@ fn entry_of(rel: String, md: &fs::Metadata) -> Entry {
 /// The file operations themselves; the `VaultStore` impl below adds the path to every error.
 impl FsVaultStore {
     fn raw_read(&self, path: &str) -> io::Result<Vec<u8>> {
-        fs::read(self.abs(path))
+        fs::read(self.abs(path)?)
     }
     fn raw_write(&self, path: &str, data: &[u8]) -> io::Result<()> {
-        let target = self.abs(path);
+        let target = self.abs(path)?;
         if let Some(dir) = target.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -173,7 +198,7 @@ impl FsVaultStore {
         Ok(())
     }
     fn raw_append(&self, path: &str, data: &[u8]) -> io::Result<()> {
-        let target = self.abs(path);
+        let target = self.abs(path)?;
         if let Some(dir) = target.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -185,20 +210,20 @@ impl FsVaultStore {
         f.flush()
     }
     fn raw_exists(&self, path: &str) -> bool {
-        self.abs(path).exists()
+        self.abs(path).is_ok_and(|p| p.exists())
     }
     fn raw_is_dir(&self, path: &str) -> bool {
-        self.abs(path).is_dir()
+        self.abs(path).is_ok_and(|p| p.is_dir())
     }
     fn raw_stat(&self, path: &str) -> io::Result<Entry> {
-        let md = fs::metadata(self.abs(path))?;
+        let md = fs::metadata(self.abs(path)?)?;
         Ok(entry_of(path.to_string(), &md))
     }
     fn raw_mkdirs(&self, path: &str) -> io::Result<()> {
-        fs::create_dir_all(self.abs(path))
+        fs::create_dir_all(self.abs(path)?)
     }
     fn raw_rename(&self, from: &str, to: &str) -> io::Result<()> {
-        let (a, b) = (self.abs(from), self.abs(to));
+        let (a, b) = (self.abs(from)?, self.abs(to)?);
         if a == b {
             return Ok(());
         }
@@ -214,10 +239,10 @@ impl FsVaultStore {
         fs::rename(a, b)
     }
     fn raw_remove_file(&self, path: &str) -> io::Result<()> {
-        fs::remove_file(self.abs(path))
+        fs::remove_file(self.abs(path)?)
     }
     fn raw_remove_dir_if_empty(&self, path: &str) -> io::Result<bool> {
-        let p = self.abs(path);
+        let p = self.abs(path)?;
         if !p.is_dir() {
             return Ok(false);
         }
@@ -228,11 +253,11 @@ impl FsVaultStore {
         Ok(true)
     }
     fn raw_remove_dir_all(&self, path: &str) -> io::Result<()> {
-        fs::remove_dir_all(self.abs(path))
+        fs::remove_dir_all(self.abs(path)?)
     }
     fn raw_list(&self, dir: &str) -> io::Result<Vec<Entry>> {
         let mut out = Vec::new();
-        for e in fs::read_dir(self.abs(dir))? {
+        for e in fs::read_dir(self.abs(dir)?)? {
             let e = e?;
             let md = match e.metadata() {
                 Ok(m) => m,
@@ -246,7 +271,10 @@ impl FsVaultStore {
         Ok(out)
     }
     fn raw_display_path(&self, path: &str) -> String {
-        self.abs(path).to_string_lossy().into_owned()
+        self.abs(path)
+            .unwrap_or_else(|_| self.root.clone())
+            .to_string_lossy()
+            .into_owned()
     }
     fn raw_root_display(&self) -> String {
         self.root.to_string_lossy().into_owned()
@@ -321,6 +349,36 @@ mod tests {
         s.rename("a/b", "x/y").unwrap();
         assert!(s.exists("x/y/c.md"));
         assert!(s.remove_dir_if_empty("a").unwrap());
+    }
+    #[test]
+    fn paths_stay_inside_the_vault() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("vault");
+        let s = FsVaultStore::new(&root).unwrap();
+        std::fs::write(t.path().join("secret.md"), b"outside").unwrap();
+        assert!(s.read("../secret.md").is_err());
+        assert!(s.read("a/../../secret.md").is_err());
+        assert!(s.write("../x.md", b"x").is_err());
+        assert!(s.remove_dir_all("..").is_err());
+        assert!(!s.exists("../secret.md"));
+        #[cfg(windows)]
+        {
+            assert!(s.read("..\\secret.md").is_err());
+            assert!(s.read("a\\..\\..\\secret.md").is_err());
+            assert!(s.remove_dir_all("C:\\Windows").is_err());
+            assert!(s.write("a.md:stream", b"x").is_err());
+        }
+        // "." parts and repeated slashes are harmless
+        s.write("./a//b.md", b"ok").unwrap();
+        assert_eq!(s.read("a/b.md").unwrap(), b"ok");
+        assert_eq!(std::fs::read(t.path().join("secret.md")).unwrap(), b"outside");
+    }
+    #[test]
+    fn plain_names() {
+        assert!(is_plain_name("20261209T101010123-abcdefghjk"));
+        for bad in ["", ".", "..", "a/b", "a\\b", "C:", "x:y"] {
+            assert!(!is_plain_name(bad), "{bad}");
+        }
     }
     #[test]
     fn path_helpers() {

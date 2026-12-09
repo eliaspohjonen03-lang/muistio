@@ -3,6 +3,7 @@ name = "muistikartta"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Muistikartta – local notes with hierarchy and references"
 
 [lib]

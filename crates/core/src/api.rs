@@ -10,7 +10,7 @@ use crate::{history, markup, search, trash};
 use base64::Engine;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 pub type Notify = Arc<dyn Fn(Value) + Send + Sync>;
 
@@ -22,6 +22,13 @@ pub struct Api {
     watch: Mutex<Option<crate::watch::WatchHandle>>,
     notify: Mutex<Option<Notify>>,
     pub version: String,
+}
+
+/// Locks a mutex even if an earlier command panicked while holding it. The
+/// files are the source of truth, so one failed command must not make every
+/// later one fail until the app is restarted.
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn arg<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> {
@@ -74,11 +81,11 @@ impl Api {
     }
 
     pub fn set_notify(&self, n: Notify) {
-        *self.notify.lock().unwrap() = Some(n);
+        *lock(&self.notify) = Some(n);
     }
 
     fn emit(&self, v: Value) {
-        if let Some(n) = self.notify.lock().unwrap().clone() {
+        if let Some(n) = lock(&self.notify).clone() {
             n(v);
         }
     }
@@ -92,13 +99,19 @@ impl Api {
     pub fn open_vault(self: &Arc<Self>, path: &Path) -> Result<Value, String> {
         let store = Arc::new(FsVaultStore::new(path).map_err(err)?);
         let ipath = self.index_path(path);
+        // the index is only a cache: if it cannot be opened, start a new one
+        // (with its write-ahead log, which belongs to the old file)
         let index = Index::open(&ipath).or_else(|_| {
-            let _ = std::fs::remove_file(&ipath);
+            for ext in ["", "-wal", "-shm"] {
+                let mut p = ipath.clone().into_os_string();
+                p.push(ext);
+                let _ = std::fs::remove_file(p);
+            }
             Index::open(&ipath)
         });
         let index = index.map_err(err)?;
         let (device, hd, td) = {
-            let s = self.settings.lock().unwrap();
+            let s = lock(&self.settings);
             (s.device.clone(), s.history_days, s.trash_days)
         };
         let mut ws = Workspace::open(store.clone(), index, &device).map_err(err)?;
@@ -108,9 +121,9 @@ impl Api {
         trash::expire(ws.store.as_ref(), td);
         let n = ws.pages.len();
         let problems = ws.open_problems.clone();
-        *self.ws.lock().unwrap() = Some(ws);
+        *lock(&self.ws) = Some(ws);
         {
-            let mut s = self.settings.lock().unwrap();
+            let mut s = lock(&self.settings);
             s.vault = Some(path.to_string_lossy().into_owned());
             let _ = self.settings_store.save(&s);
         }
@@ -121,13 +134,13 @@ impl Api {
             }
         })
         .ok();
-        *self.watch.lock().unwrap() = handle;
+        *lock(&self.watch) = handle;
         Ok(json!({ "pages": n, "root": store.root_display(), "problems": problems }))
     }
 
     fn on_disk_change(&self) {
         let rep: Option<ReconcileReport> = {
-            let mut g = self.ws.lock().unwrap();
+            let mut g = lock(&self.ws);
             g.as_mut().and_then(|ws| ws.reconcile().ok())
         };
         if let Some(r) = rep {
@@ -139,7 +152,7 @@ impl Api {
 
     /// Reads an attachment of a page (for the asset protocol).
     pub fn asset(&self, id: &str, rel: &str) -> Result<(Vec<u8>, &'static str), String> {
-        let g = self.ws.lock().unwrap();
+        let g = lock(&self.ws);
         let ws = g.as_ref().ok_or("no vault")?;
         let p = ws.attachment_path(id, rel).map_err(err)?;
         let data = ws.store.read(&p).map_err(err)?;
@@ -147,25 +160,25 @@ impl Api {
     }
 
     fn with_ws<T>(&self, f: impl FnOnce(&mut Workspace) -> Result<T, String>) -> Result<T, String> {
-        let mut g = self.ws.lock().unwrap();
+        let mut g = lock(&self.ws);
         let ws = g.as_mut().ok_or_else(|| "no vault open".to_string())?;
         f(ws)
     }
 
     fn save_settings(&self) {
-        let s = self.settings.lock().unwrap();
+        let s = lock(&self.settings);
         let _ = self.settings_store.save(&s);
     }
 
     pub fn call(self: &Arc<Self>, cmd: &str, a: Value) -> Result<Value, String> {
         match cmd {
             "app_info" => {
-                let s = self.settings.lock().unwrap().clone();
-                let open = self.ws.lock().unwrap().as_ref().map(|w| w.store.root_display());
+                let s = lock(&self.settings).clone();
+                let open = lock(&self.ws).as_ref().map(|w| w.store.root_display());
                 Ok(json!({ "version": self.version, "settings": s, "vault": open }))
             }
             "settings_set" => {
-                let mut s = self.settings.lock().unwrap();
+                let mut s = lock(&self.settings);
                 let mut v = serde_json::to_value(&*s).unwrap();
                 if let (Some(obj), Some(patch)) = (v.as_object_mut(), a.get("patch").and_then(|p| p.as_object())) {
                     for (k, val) in patch {
@@ -178,7 +191,7 @@ impl Api {
                 let _ = self.settings_store.save(&s);
                 let (hd, td) = (s.history_days, s.trash_days);
                 drop(s);
-                if let Some(ws) = self.ws.lock().unwrap().as_mut() {
+                if let Some(ws) = lock(&self.ws).as_mut() {
                     ws.history_days = hd;
                     ws.trash_days = td;
                 }
@@ -189,7 +202,7 @@ impl Api {
                 self.open_vault(Path::new(p))
             }
             "vault_open_last" => {
-                let last = self.settings.lock().unwrap().vault.clone();
+                let last = lock(&self.settings).vault.clone();
                 match last {
                     Some(p) if Path::new(&p).is_dir() => self.open_vault(Path::new(&p)),
                     _ => Ok(Value::Null),
@@ -274,13 +287,13 @@ impl Api {
                 Ok(serde_json::to_value(search::search(ws, arg(&a, "q")?, limit)).unwrap())
             }),
             "quick" => {
-                let recent = self.settings.lock().unwrap().recent.clone();
+                let recent = lock(&self.settings).recent.clone();
                 self.with_ws(|ws| Ok(serde_json::to_value(search::quick(ws, opt(&a, "q").unwrap_or(""), &recent, 40)).unwrap()))
             }
             "recent_touch" => {
                 let id = arg(&a, "id")?.to_string();
                 {
-                    let mut s = self.settings.lock().unwrap();
+                    let mut s = lock(&self.settings);
                     s.recent.retain(|r| r != &id);
                     s.recent.insert(0, id);
                     s.recent.truncate(30);

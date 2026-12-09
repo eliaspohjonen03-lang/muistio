@@ -406,7 +406,7 @@ impl Workspace {
             .filter(|p| p.as_str() != id && self.links_out(p).iter().any(|t| t == id))
             .cloned()
             .collect();
-        v.sort_by(|a, b| self.title(a).cmp(&self.title(b)));
+        v.sort_by_key(|a| self.title(a));
         v
     }
 
@@ -573,13 +573,7 @@ impl Workspace {
         size: u64,
     ) -> (Option<String>, PageMeta, String) {
         let hash = sha256_hex(text.as_bytes());
-        let mtime_iso = chrono::DateTime::from_timestamp_millis(mtime)
-            .map(|d| {
-                d.with_timezone(&chrono::Local)
-                    .format("%Y-%m-%dT%H:%M:%S%:z")
-                    .to_string()
-            })
-            .unwrap_or_else(now_iso);
+        let mtime_iso = crate::iso_of_ms(mtime).unwrap_or_else(now_iso);
         match frontmatter::parse(text) {
             Err(e) => {
                 let m = PageMeta {
@@ -651,7 +645,7 @@ impl Workspace {
         if frontmatter::parse(&text).map(|d| d.body.trim().is_empty()).unwrap_or(false) {
             return;
         }
-        let now = chrono::Local::now().timestamp_millis();
+        let now = crate::now_ms();
         if !force {
             let last = match self.last_snap.get(id) {
                 Some(t) => Some(*t),
@@ -774,7 +768,10 @@ impl Workspace {
             m.path = if lc(&m.path) == lc(old) {
                 new.to_string()
             } else {
-                format!("{new}{}", &m.path[old.len()..])
+                // by path parts, not bytes: the stored path may differ from `old` in case, and
+                // a lowercase letter can be shorter or longer in bytes than its capital
+                let rest: Vec<&str> = m.path.split('/').skip(old.split('/').count()).collect();
+                join(new, &rest.join("/"))
             };
             if let Ok(st) = self.store.stat(&m.path) {
                 m.mtime = st.mtime;
@@ -1259,10 +1256,8 @@ impl Workspace {
                 markup::insert_embed(&markup::remove_embed(body, &c), &c, &title, b.as_deref())
             })?;
         }
-        if was_primary || to.is_none() {
-            if from != to {
-                self.relocate(id, to)?;
-            }
+        if (was_primary || to.is_none()) && from != to {
+            self.relocate(id, to)?;
         }
         if to.is_none() {
             let mut order = self.top_level();
@@ -1392,7 +1387,7 @@ impl Workspace {
             },
             top_level,
             deleted_at: now_iso(),
-            deleted_ms: chrono::Local::now().timestamp_millis(),
+            deleted_ms: crate::now_ms(),
         };
         trash::write_meta(self.store.as_ref(), &tm)?;
         for p in &pages {
@@ -1925,7 +1920,7 @@ impl Workspace {
                         lines.push(format!("created: {created}"));
                     }
                     fm.lines.retain(|l| !l.starts_with("id:"));
-                    lines.extend(fm.lines.drain(..));
+                    lines.append(&mut fm.lines);
                     fm.lines = lines;
                     let mm = match self
                         .store
@@ -2152,7 +2147,7 @@ impl Workspace {
                 .collect(),
             top_level: primary.is_none(),
             deleted_at: now_iso(),
-            deleted_ms: chrono::Local::now().timestamp_millis(),
+            deleted_ms: crate::now_ms(),
         };
         trash::write_meta(self.store.as_ref(), &tm)?;
         for p in &group {

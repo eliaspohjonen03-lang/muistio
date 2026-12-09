@@ -28,8 +28,8 @@ Ensimmäisellä käynnistyskerralla valitset muistiinpanokansion tai luot esimer
 
 Tarvitset:
 
-- Node.js 22
-- Rust (stable)
+- Node.js 24 (vähintään 22.12)
+- Rust 1.91 tai uudempi (stable)
 - Windowsissa [Tauri 2:n esivaatimukset](https://v2.tauri.app/start/prerequisites/) (WebView2 ja MSVC Build Tools)
 - Linuxissa paketit `libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev`
 
@@ -45,7 +45,7 @@ npm run tauri dev
 
 ### Selainkehitys ilman Tauria
 
-Kehityspalvelin (`crates/devserver`) tarjoaa saman ytimen HTTP:n yli portissa 1421. Vite-palvelin portissa 1420 käyttää sitä automaattisesti, kun sovellus ei pyöri Taurissa.
+Kehityspalvelin (`crates/devserver`) tarjoaa saman ytimen HTTP:n yli portissa 1421. Vite-palvelin portissa 1420 käyttää sitä automaattisesti, kun sovellus ei pyöri Taurissa. Palvelin vastaa vain osoitteisiin `127.0.0.1` ja `localhost`, ja selaimesta sitä saavat kutsua vain sen omat sivut ja Vite-palvelin (`http://127.0.0.1:1420`, `http://localhost:1420`). Muun alkuperän voi sallia valitsimella `--allow-origin <alkuperä>`.
 
 Ensimmäinen komento luo keksityn esimerkkikansion `./example-vault` (git ei seuraa sitä):
 

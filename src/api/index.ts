@@ -1,4 +1,4 @@
-import { call } from './transport'
+import { call, isTauri } from './transport'
 export { onCoreEvent, assetUrl, isTauri, ApiError } from './transport'
 
 export interface GPage {
@@ -128,7 +128,6 @@ export const api = {
 }
 
 export async function reveal(id: string) {
-  const { isTauri } = await import('./transport')
   if (!isTauri) return false
   const { invoke } = await import('@tauri-apps/api/core')
   await invoke('reveal', { id })

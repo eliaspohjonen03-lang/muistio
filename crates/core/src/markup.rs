@@ -2,7 +2,7 @@
 //! `![[id|Name]]` embeds (subpages) and `![[_liitteet/file]]` attachments,
 //! and `#tags`. Code spans and code blocks are skipped.
 
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::ops::Range;
@@ -28,11 +28,11 @@ pub struct Markup {
     pub tags: Vec<String>,
 }
 
-static REF_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(!?)\[\[([^\[\]\|\n]+)(?:\|([^\[\]\n]*))?\]\]").unwrap());
-static TAG_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?:^|[\s(\[])#([\p{L}\p{N}_-]+)").unwrap());
-static MDIMG_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"!\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)").unwrap());
+static REF_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(!?)\[\[([^\[\]\|\n]+)(?:\|([^\[\]\n]*))?\]\]").unwrap());
+static TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s(\[])#([\p{L}\p{N}_-]+)").unwrap());
+static MDIMG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"!\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)").unwrap());
 
 pub fn is_attachment_target(t: &str) -> bool {
     t.contains('/') || {

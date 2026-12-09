@@ -2,15 +2,15 @@
 //! text (FTS5 + Finnish/English stems). Lives in the app's data folder.
 
 use crate::workspace::PageMeta;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 use rusqlite::{params, Connection, OptionalExtension};
 use rust_stemmers::{Algorithm, Stemmer};
 use std::path::Path;
 
 pub const SCHEMA_VERSION: i64 = 4;
 
-static FI: Lazy<Stemmer> = Lazy::new(|| Stemmer::create(Algorithm::Finnish));
-static EN: Lazy<Stemmer> = Lazy::new(|| Stemmer::create(Algorithm::English));
+static FI: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::Finnish));
+static EN: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::English));
 
 pub struct Index {
     conn: Connection,

@@ -1,7 +1,7 @@
 //! Version history: `.muistikartta/history/<page-id>/<stamp>.md`.
 
-use crate::vault::{basename, VaultStore};
-use chrono::{Local, NaiveDateTime, TimeZone};
+use crate::vault::{basename, is_plain_name, VaultStore};
+use crate::{id::is_valid_id, now_ms, stamp_ms, stamp_now};
 use serde::Serialize;
 
 pub const DIR: &str = ".muistikartta/history";
@@ -16,28 +16,17 @@ pub struct Version {
     pub size: u64,
 }
 
-fn stamp_now() -> String {
-    Local::now().format("%Y%m%dT%H%M%S%3f").to_string()
-}
+pub use crate::stamp_to_iso;
 
-pub fn stamp_to_iso(stamp: &str) -> String {
-    NaiveDateTime::parse_from_str(stamp, "%Y%m%dT%H%M%S%3f")
-        .ok()
-        .and_then(|n| Local.from_local_datetime(&n).single())
-        .map(|d| d.format("%Y-%m-%dT%H:%M:%S%:z").to_string())
-        .unwrap_or_else(|| stamp.to_string())
-}
-
-fn stamp_ms(stamp: &str) -> i64 {
-    NaiveDateTime::parse_from_str(stamp, "%Y%m%dT%H%M%S%3f")
-        .ok()
-        .and_then(|n| Local.from_local_datetime(&n).single())
-        .map(|d| d.timestamp_millis())
-        .unwrap_or(0)
+fn bad_input(what: &str) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidInput, what.to_string())
 }
 
 /// Saves `content` as a version of `id`. Returns the version name.
 pub fn snapshot(store: &dyn VaultStore, id: &str, content: &[u8]) -> std::io::Result<String> {
+    if !is_valid_id(id) {
+        return Err(bad_input("bad page id"));
+    }
     let mut stamp = stamp_now();
     // never overwrite an existing version created within the same millisecond
     while store.exists(&format!("{DIR}/{id}/{stamp}.md")) {
@@ -48,6 +37,9 @@ pub fn snapshot(store: &dyn VaultStore, id: &str, content: &[u8]) -> std::io::Re
 }
 
 pub fn list(store: &dyn VaultStore, id: &str) -> Vec<Version> {
+    if !is_valid_id(id) {
+        return vec![];
+    }
     let mut v: Vec<Version> = store
         .list(&format!("{DIR}/{id}"))
         .unwrap_or_default()
@@ -71,18 +63,18 @@ pub fn latest_ms(store: &dyn VaultStore, id: &str) -> Option<i64> {
 }
 
 pub fn read(store: &dyn VaultStore, id: &str, version: &str) -> std::io::Result<Vec<u8>> {
-    if version.contains('/') || version.contains("..") {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "bad version",
-        ));
+    if !is_valid_id(id) {
+        return Err(bad_input("bad page id"));
+    }
+    if !is_plain_name(version) {
+        return Err(bad_input("bad version"));
     }
     store.read(&format!("{DIR}/{id}/{version}.md"))
 }
 
 /// Deletes versions older than `days`, always keeping the newest `MIN_KEEP`.
 pub fn prune(store: &dyn VaultStore, days: u32) {
-    let cutoff = Local::now().timestamp_millis() - days as i64 * 86_400_000;
+    let cutoff = now_ms() - days as i64 * 86_400_000;
     for d in store.list(DIR).unwrap_or_default() {
         if !d.is_dir {
             continue;

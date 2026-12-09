@@ -3,6 +3,7 @@ name = "muistikartta-devserver"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Development/test bridge: serves the core API over HTTP for the browser and Playwright"
 publish = false
 

@@ -5,7 +5,7 @@
 use crate::index::stems_of;
 use crate::markup::attachment_kind;
 use crate::workspace::Workspace;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 use regex::Regex;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -57,7 +57,7 @@ pub struct Cond {
     pub term: Term,
 }
 
-static TOK: Lazy<Regex> = Lazy::new(|| {
+static TOK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(-?)([A-Za-z]+):"([^"]*)"(?:~(\d+))?|(-?)([A-Za-z]+):(\S+)|(-?)"([^"]*)"|(\S+)"#)
         .unwrap()
 });

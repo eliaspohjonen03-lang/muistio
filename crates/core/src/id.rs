@@ -1,15 +1,15 @@
 //! Page and device identifiers: 10 random characters from the lowercase
 //! Crockford base32 alphabet.
 
-use rand::Rng;
+use rand::RngExt;
 
 pub const ALPHABET: &[u8] = b"0123456789abcdefghjkmnpqrstvwxyz";
 pub const ID_LEN: usize = 10;
 
 pub fn new_id() -> String {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     (0..ID_LEN)
-        .map(|_| ALPHABET[rng.gen_range(0..ALPHABET.len())] as char)
+        .map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char)
         .collect()
 }
 

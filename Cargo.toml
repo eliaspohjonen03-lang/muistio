@@ -5,6 +5,7 @@ members = ["crates/core", "crates/devserver", "src-tauri"]
 [workspace.package]
 version = "1.0.0"
 edition = "2021"
+rust-version = "1.91"
 license = "MIT"
 
 [profile.release]

@@ -1,8 +1,8 @@
 //! Trash: `.muistikartta/trash/<stamp>-<page-id>/` holds the removed files
 //! with their vault-relative layout under `files/`, plus `meta.json`.
 
-use crate::vault::{basename, VaultStore};
-use chrono::Local;
+use crate::vault::{basename, is_plain_name, VaultStore};
+use crate::{now_ms, stamp_now};
 use serde::{Deserialize, Serialize};
 
 pub const DIR: &str = ".muistikartta/trash";
@@ -36,7 +36,7 @@ pub struct TrashMeta {
 }
 
 pub fn new_entry_name(id: &str) -> String {
-    format!("{}-{}", Local::now().format("%Y%m%dT%H%M%S%3f"), id)
+    format!("{}-{}", stamp_now(), id)
 }
 
 pub fn entry_dir(entry: &str) -> String {
@@ -68,7 +68,7 @@ pub fn list(store: &dyn VaultStore) -> Vec<TrashMeta> {
 }
 
 pub fn get(store: &dyn VaultStore, entry: &str) -> Option<TrashMeta> {
-    if entry.contains('/') || entry.contains("..") {
+    if !is_plain_name(entry) {
         return None;
     }
     let b = store
@@ -80,14 +80,14 @@ pub fn get(store: &dyn VaultStore, entry: &str) -> Option<TrashMeta> {
 }
 
 pub fn purge(store: &dyn VaultStore, entry: &str) -> std::io::Result<()> {
-    if entry.contains('/') || entry.contains("..") || entry.is_empty() {
+    if !is_plain_name(entry) {
         return Ok(());
     }
     store.remove_dir_all(&entry_dir(entry))
 }
 
 pub fn expire(store: &dyn VaultStore, days: u32) {
-    let cutoff = Local::now().timestamp_millis() - days as i64 * 86_400_000;
+    let cutoff = now_ms() - days as i64 * 86_400_000;
     for m in list(store) {
         if m.deleted_ms < cutoff {
             let _ = purge(store, &m.entry);

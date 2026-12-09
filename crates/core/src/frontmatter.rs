@@ -102,6 +102,7 @@ pub fn unquote(v: &str) -> String {
                 '"' => break,
                 '\\' => match it.next() {
                     Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
                     Some('t') => out.push('\t'),
                     Some(o) => out.push(o),
                     None => {}
@@ -130,7 +131,7 @@ pub fn quote(v: &str) -> String {
         || v.ends_with(' ')
         || v.contains(": ")
         || v.contains(" #")
-        || v.contains('\n')
+        || v.contains(['\n', '\r'])
         || matches!(
             v.to_ascii_lowercase().as_str(),
             "true" | "false" | "null" | "yes" | "no" | "~"
@@ -142,6 +143,7 @@ pub fn quote(v: &str) -> String {
             v.replace('\\', "\\\\")
                 .replace('"', "\\\"")
                 .replace('\n', "\\n")
+                .replace('\r', "\\r")
         )
     } else {
         v.to_string()
@@ -253,5 +255,9 @@ mod tests {
         assert_eq!(quote("Tavallinen"), "Tavallinen");
         assert_eq!(unquote(&quote("a \"b\" \\c")), "a \"b\" \\c");
         assert_eq!(unquote("'it''s'"), "it's");
+        // a line break of any kind stays inside the value and cannot start a new key
+        let v = "a\r\nid: other\rb";
+        assert_eq!(quote(v), "\"a\\r\\nid: other\\rb\"");
+        assert_eq!(unquote(&quote(v)), v);
     }
 }
