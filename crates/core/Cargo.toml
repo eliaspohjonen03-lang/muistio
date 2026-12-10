@@ -19,7 +19,7 @@ hex = "0.4"
 jiff = "1"
 regex = "1"
 thiserror = "2"
-base64 = "0.22"
+base64 = "0.23"
 
 [dev-dependencies]
 tempfile = "3"
