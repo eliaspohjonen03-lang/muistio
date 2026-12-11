@@ -32,7 +32,7 @@
     "emptyHint": "Kaksoisnapauta ja kirjoita…", "editHint": "Kirjoita tähän… [[ lisää linkin, # tagin",
     "brokenWarn": "Sivun alkutiedot (frontmatter) ovat rikki, joten sivu on vain luettavissa. Korjaa tiedosto toisella ohjelmalla: {msg}",
     "noPages": "Ei sivuja vielä. Luo ensimmäinen sivu.", "firstPage": "+ Uusi sivu",
-    "detached": "Alaosio irrotettu", "moved": "Sivu siirretty", "renameHint": "Kaksoisklikkaa muokataksesi nimeä",
+    "emptySubRemoved": "Tyhjä alaosio poistettu", "deleteSub": "Poista {name}", "detached": "Alaosio irrotettu", "moved": "Sivu siirretty", "renameHint": "Kaksoisklikkaa muokataksesi nimeä",
     "conflictTitle": "Sivua on muutettu toisella ohjelmalla",
     "conflictText": "Tiedosto muuttui levyllä, kun muokkasit sitä. Valitse kumpi versio jää voimaan. Toinen versio säilyy versiohistoriassa.",
     "keepMine": "Pidä minun versioni", "takeDisk": "Ota levyn versio", "mine": "Minun versioni", "disk": "Levyllä",

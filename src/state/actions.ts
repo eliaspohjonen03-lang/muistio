@@ -225,6 +225,15 @@ export async function renamePage(id: string, title: string) {
 }
 
 /** Delete flow with the questions from the spec. `fromParent` = where the user acted. */
+/** A page with no text (subpages and links count as text). */
+export async function isEmptyPage(id: string): Promise<boolean> {
+  try {
+    return (await api.page(id)).body.trim() === ''
+  } catch {
+    return false
+  }
+}
+
 export async function deletePage(id: string, fromParent: string | null = null) {
   const g = graph()
   const title = g.title(id)
@@ -272,7 +281,8 @@ export async function deletePage(id: string, fromParent: string | null = null) {
     })
     if (!v) return
     mode = v as any
-  } else if (parents.length <= 1) {
+  } else if (parents.length <= 1 && !(await isEmptyPage(id))) {
+    // an empty page goes without asking: the notice below can undo it
     const v = await openModal<string | null>({
       kind: 'choice',
       title: t('del.title', { title }),

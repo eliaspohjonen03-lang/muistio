@@ -69,7 +69,7 @@
     "brokenWarn": "The page's header (frontmatter) is broken, so the page is read-only. Fix the file with another program: {msg}",
     "noPages": "No pages yet. Create the first one.",
     "firstPage": "+ New page",
-    "detached": "Subpage detached",
+    "emptySubRemoved": "Empty subpage deleted", "deleteSub": "Delete {name}", "detached": "Subpage detached",
     "moved": "Page moved",
     "renameHint": "Double-click to rename",
     "conflictTitle": "The page was changed by another program",

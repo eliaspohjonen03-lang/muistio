@@ -9,6 +9,7 @@ const P: Record<string, string> = {
   full: 'M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5',
   unfull: 'M7.5 3v4.5H3M12.5 3v4.5H17M17 12.5h-4.5V17M3 12.5h4.5V17',
   x: 'M5 5l10 10M15 5 5 15',
+  trash: 'M3.5 6h13M8 6V4h4v2M5.5 6l1 11h7l1-11M8.5 9v5M11.5 9v5',
   expand: 'M5 5.5l5 4 5-4M5 10.5l5 4 5-4',
   collapse: 'M5 14.5l5-4 5 4M5 9.5l5-4 5 4',
   left: 'M12 4 6 10l6 6',

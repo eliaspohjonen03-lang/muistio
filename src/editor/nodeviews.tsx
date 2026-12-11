@@ -1,10 +1,13 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { EdCtx } from './registry'
 import { useStore, setState } from '../state/store'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
-import { openFrom, updatePane, renamePage, newSubInPlace, openAllSubs, detachPage } from '../state/actions'
+import { openFrom, updatePane, renamePage, newSubInPlace, openAllSubs, detachPage, deletePage } from '../state/actions'
+import { Icon } from '../components/Icon'
+import { RowMenu, type MenuState } from '../components/TreeKit'
 import { assetUrl } from '../api'
 import { attachmentKind } from './markdown'
 import { PageEditor } from './PageEditor'
@@ -30,6 +33,7 @@ export function SubRow({ id, grip, label }: { id: string; grip?: React.ReactNode
   const rowRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLSpanElement>(null)
   const [naming, setNaming] = useState(false)
+  const [menu, setMenu] = useState<MenuState | null>(null)
   // a just-created subpage: its name is edited right here
   useEffect(() => {
     if (renameSub === id && known) {
@@ -62,7 +66,16 @@ export function SubRow({ id, grip, label }: { id: string; grip?: React.ReactNode
   }
   return (
     <div ref={rowRef} className={'sub' + (known ? '' : ' miss')} style={{ ['--bc' as any]: known ? g.color(id) : 'var(--line)' }} data-nav={known ? id : undefined} data-sub={id}>
-      <div className="subh" contentEditable={false}>
+      <div
+        className="subh"
+        contentEditable={false}
+        onContextMenu={(e) => {
+          if (!known || naming) return
+          e.preventDefault()
+          e.stopPropagation()
+          setMenu({ x: e.clientX, y: e.clientY, id, parent: ctx.pageId })
+        }}
+      >
         {grip}
         <button
           className="tg"
@@ -112,11 +125,17 @@ export function SubRow({ id, grip, label }: { id: string; grip?: React.ReactNode
             ⤴
           </button>
         )}
+        {known && live && (
+          <button className="ib subdel" aria-label={t('pages.deleteSub', { name: title })} title={t('pages.deleteSub', { name: title })} onClick={() => deletePage(id, ctx.pageId)}>
+            <Icon n="trash" />
+          </button>
+        )}
         {known && (
           <button className="ib" aria-label={t('pages.openBeside')} title={t('pages.openBeside')} onClick={() => openFrom(ctx.paneIndex, id, 'sub')}>
             ↗
           </button>
         )}
+        {menu && createPortal(<RowMenu m={menu} onClose={() => setMenu(null)} />, document.body)}
       </div>
       {open && known && !cyc && (
         <div className="subb">

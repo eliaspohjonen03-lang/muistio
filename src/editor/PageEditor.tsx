@@ -9,7 +9,7 @@ import { useStore, getState, setState, toast } from '../state/store'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
 import { open as openModal } from '../state/modals'
-import { openFrom, reloadGraph, t as tt, createPage, updatePane } from '../state/actions'
+import { openFrom, reloadGraph, t as tt, createPage, updatePane, isEmptyPage } from '../state/actions'
 import { buildExtensions, type EdHooks } from './extensions'
 import { parseMarkdown, serializeMarkdown, serializeBlock, type MdMeta, type PMNode, type Resolver } from './markdown'
 import { CtxMenu } from '../components/CtxMenu'
@@ -267,10 +267,26 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
         s.saved = body
         const sig = signature(json)
         if (r.detached?.length) {
-          toast(tt('pages.detached'), {
+          // an empty subpage removed from the text (made by mistake) goes to the
+          // trash instead of staying on the top level of the tree
+          // fresh graph: the page has left this parent by now
+          const gr = await api.graph().catch(() => getState().graph)
+          const trashed: string[] = []
+          for (const c of r.detached) {
+            const p = gr.pages[c]
+            if (!p || p.children.length || p.parents.some((x) => x !== id)) continue
+            if (!(await isEmptyPage(c))) continue
+            try {
+              trashed.push((await api.remove(c, 'withChildren')).entry)
+            } catch {
+              /* stays detached */
+            }
+          }
+          toast(tt(trashed.length === r.detached.length ? 'pages.emptySubRemoved' : 'pages.detached'), {
             label: tt('common.undo'),
             run: async () => {
               await flush()
+              for (const e of trashed) await api.restore(e)
               // back to the original place: before the next subpage that is still there
               for (const c of r.detached) {
                 const i = before.indexOf(c)
