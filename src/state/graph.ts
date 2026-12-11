@@ -61,6 +61,12 @@ export class G {
   links(id: string): string[] {
     return this.g.pages[id]?.links ?? []
   }
+  /** Number of links in the text of `a` that point to `b` (0 if none). */
+  linkCount(a: string, b: string): number {
+    const p = this.g.pages[a]
+    const i = p ? p.links.indexOf(b) : -1
+    return i < 0 ? 0 : (p!.linkN?.[i] ?? 1)
+  }
   backlinks(id: string): string[] {
     const out: string[] = []
     for (const [k, v] of Object.entries(this.g.pages)) if (k !== id && v.links.includes(id)) out.push(k)

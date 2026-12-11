@@ -370,6 +370,7 @@ pub fn graph(ws: &mut Workspace) -> Value {
             .filter(|l| ws.resolve(l).is_none())
             .cloned()
             .collect();
+        let links = ws.links_out_counted(id);
         pages.insert(
             id.clone(),
             json!({
@@ -378,7 +379,8 @@ pub fn graph(ws: &mut Workspace) -> Value {
                 "children": ws.children(id).into_iter().map(|(c, inline)| json!([c, inline])).collect::<Vec<_>>(),
                 "parents": pm.get(id).cloned().unwrap_or_default(),
                 "primary": ws.primary_parent(id),
-                "links": ws.links_out(id),
+                "links": links.iter().map(|(t, _)| t).collect::<Vec<_>>(),
+                "linkN": links.iter().map(|(_, n)| n).collect::<Vec<_>>(),
                 "missing": missing,
                 "tags": m.tags,
                 "media": media,

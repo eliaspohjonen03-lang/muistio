@@ -355,13 +355,26 @@ impl Workspace {
     }
 
     pub fn links_out(&self, id: &str) -> Vec<String> {
-        let mut seen = HashSet::new();
-        let mut out = vec![];
+        self.links_out_counted(id).into_iter().map(|(t, _)| t).collect()
+    }
+
+    /// Pages this page links to, in order of first link, with how many links
+    /// in the text point to each (the map draws more links as a thicker line).
+    pub fn links_out_counted(&self, id: &str) -> Vec<(String, usize)> {
+        let mut at: HashMap<String, usize> = HashMap::new();
+        let mut out: Vec<(String, usize)> = vec![];
         if let Some(p) = self.pages.get(id) {
             for l in &p.links {
                 if let Some(t) = self.resolve(l) {
-                    if t != id && seen.insert(t.clone()) {
-                        out.push(t);
+                    if t == id {
+                        continue;
+                    }
+                    match at.get(&t) {
+                        Some(&i) => out[i].1 += 1,
+                        None => {
+                            at.insert(t.clone(), out.len());
+                            out.push((t, 1));
+                        }
                     }
                 }
             }

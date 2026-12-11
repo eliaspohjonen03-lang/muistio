@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { G } from '../../src/state/graph'
 import type { Graph, GPage } from '../../src/api'
-import { radial, branchSizes, lineWidth, branchScope } from '../../src/map/layout'
+import { radial, branchSizes, lineWidth, branchScope, refWidth } from '../../src/map/layout'
 import { applyFilter, hiddenUnder, normFilter } from '../../src/map/filter'
 
 function graph(tree: Record<string, string[]>, top: string[]): G {
@@ -111,5 +111,25 @@ describe('line widths by branch size', () => {
     expect(mid).toBeGreaterThan(1)
     expect(mid).toBeLessThan(12)
     expect(lineWidth(4, 16)).toBeCloseTo(1 + (11 * 1) / 3)
+  })
+})
+
+describe('reference lines', () => {
+  it('count the links of each page, 1 when the count is not known', () => {
+    const g = graph({}, ['A', 'B', 'C'])
+    g.g.pages.A.links = ['B', 'C']
+    g.g.pages.A.linkN = [3, 1]
+    g.g.pages.B.links = ['A']
+    expect(g.linkCount('A', 'B')).toBe(3)
+    expect(g.linkCount('A', 'C')).toBe(1)
+    expect(g.linkCount('B', 'A')).toBe(1)
+    expect(g.linkCount('C', 'A')).toBe(0)
+  })
+  it('get wider with more links, but stay thinner than the hierarchy', () => {
+    expect(refWidth(1)).toBe(1)
+    expect(refWidth(2)).toBeCloseTo(1.6)
+    expect(refWidth(4)).toBeCloseTo(2.2)
+    expect(refWidth(1000)).toBe(3)
+    expect(refWidth(3)).toBeGreaterThan(refWidth(2))
   })
 })

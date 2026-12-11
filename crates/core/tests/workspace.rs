@@ -527,3 +527,16 @@ fn rebuilt_index_gives_same_tree_search_and_map_data() {
     reopen(&mut t);
     assert_eq!(snapshot(&mut t.ws).2, before.2);
 }
+
+#[test]
+fn links_out_counts_each_link_in_the_text() {
+    let mut t = setup();
+    let a = t.ws.create("A", None, None, true, "").unwrap();
+    let b = t.ws.create("Bee", None, None, true, "").unwrap();
+    let c = t.ws.create("C", None, None, true, "").unwrap();
+    let h = t.ws.pages[&c].hash.clone();
+    t.ws.save(&c, &format!("[[{b}|Bee]], [[{a}|A]] ja taas [[{b}|Bee]] ja [[{b}|Beelle]].\n"), &h)
+        .unwrap();
+    assert_eq!(t.ws.links_out_counted(&c), vec![(b.clone(), 3), (a.clone(), 1)]);
+    assert_eq!(t.ws.links_out(&c), vec![b, a]);
+}

@@ -490,3 +490,9 @@ export function lineWidth(n: number, max: number, wmax = LINE_MAX, wmin = LINE_M
   if (max <= 1 || n <= 1) return wmin
   return wmin + ((wmax - wmin) * (Math.sqrt(Math.min(n, max)) - 1)) / (Math.sqrt(max) - 1)
 }
+
+/** Width of a reference line for n links between two pages (both ways):
+ *  1 → 1 px, 2 → 1.6, 4 → 2.2, at most 3 px, so the hierarchy stays stronger. */
+export function refWidth(n: number): number {
+  return Math.min(3, 1 + 0.6 * Math.log2(Math.max(1, n)))
+}

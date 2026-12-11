@@ -6,7 +6,7 @@ import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
 import { api } from '../api'
 import { openOnly, setSettings, createFromDialog, newPageDialog } from '../state/actions'
-import { radial, network, placeNew, primaryKids, branchScope, branchRadial, segCross, branchSizes, lineWidth, LINE_MAX, LINE_MIN, type Pos } from '../map/layout'
+import { radial, network, placeNew, primaryKids, branchScope, branchRadial, segCross, branchSizes, lineWidth, refWidth, LINE_MAX, LINE_MIN, type Pos } from '../map/layout'
 import { normFilter, applyFilter, hiddenUnder, shapeKey, activeCount, allTags, chainOf, type MapFilter } from '../map/filter'
 import { mapFlags, fullPane, closeDeskPane, setDesk } from '../state/desk'
 import { Icon } from '../components/Icon'
@@ -72,6 +72,8 @@ export default function MapView() {
   const [tplName, setTplName] = useState('')
   const knifeLine = useRef<null | [number, number][]>(null)
   /** the "+n" bubbles as drawn last (screen space), for clicks */
+  /** reference lines in the last frame (test hook) */
+  const refDrawn = useRef(0)
   const badges = useRef<{ id: string; x: number; y: number; w: number; h: number }[]>([])
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
@@ -427,13 +429,39 @@ export default function MapView() {
       ctx.setLineDash([])
       ctx.lineCap = 'butt'
     }
-    // references: curved, dashed, own colour, dim by default
+    // references: one curved, dashed line per pair of pages, dim by default.
+    // Its width grows with the number of links between the two (both ways);
+    // the arrowheads (one or both ends) show only while one end is pointed at.
     if (refs) {
       const base = mode === 'net' ? 0.6 : 0.3
+      const arrow = (tip: [number, number], cx: number, cy: number, size: number) => {
+        // along the curve's end tangent, stopping short of the page's dot
+        const tx = tip[0] - cx
+        const ty = tip[1] - cy
+        const tl = Math.hypot(tx, ty) || 1
+        const ux = tx / tl
+        const uy = ty / tl
+        const ex = tip[0] - ux * 9
+        const ey = tip[1] - uy * 9
+        ctx.setLineDash([])
+        ctx.fillStyle = colors.net
+        ctx.beginPath()
+        ctx.moveTo(ex, ey)
+        ctx.lineTo(ex - ux * size - uy * size * 0.5, ey - uy * size + ux * size * 0.5)
+        ctx.lineTo(ex - ux * size + uy * size * 0.5, ey - uy * size - ux * size * 0.5)
+        ctx.closePath()
+        ctx.fill()
+        ctx.setLineDash([6, 5])
+      }
       ctx.setLineDash([6, 5])
+      refDrawn.current = 0
       for (const a of ids) {
         for (const b of g.links(a)) {
           if (!pos[b] || !visible.has(b) || a === b) continue
+          const ab = g.linkCount(a, b)
+          const ba = g.linkCount(b, a)
+          // a pair linked both ways is drawn once, from the smaller id
+          if (ba && b < a && visible.has(b)) continue
           const pa = S(a)
           const pb = S(b)
           if (!onScreen(pa, 3000) && !onScreen(pb, 3000)) continue
@@ -442,11 +470,14 @@ export default function MapView() {
           const my = (pa[1] + pb[1]) / 2
           const dx = pb[0] - pa[0]
           const dy = pb[1] - pa[1]
-          const cx = mx - dy * 0.18
-          const cy = my + dx * 0.18
+          const bend = ba ? 0.1 : 0.18
+          const cx = mx - dy * bend
+          const cy = my + dx * bend
+          const w = refWidth(ab + ba)
+          refDrawn.current++
           ctx.globalAlpha = hi ? 1 : focus ? 0.08 : base
           ctx.strokeStyle = colors.net
-          ctx.lineWidth = hi ? 2.2 : 1
+          ctx.lineWidth = hi ? w + 1.2 : w
           if (glow && hi) (ctx.shadowBlur = 8), (ctx.shadowColor = colors.net)
           ctx.beginPath()
           ctx.moveTo(pa[0], pa[1])
@@ -454,24 +485,9 @@ export default function MapView() {
           ctx.stroke()
           ctx.shadowBlur = 0
           if (hi) {
-            // arrow at the target, along the curve's end tangent
-            const tx = pb[0] - cx
-            const ty = pb[1] - cy
-            const tl = Math.hypot(tx, ty) || 1
-            const ux = tx / tl
-            const uy = ty / tl
-            const r = 9
-            const ex = pb[0] - ux * r
-            const ey = pb[1] - uy * r
-            ctx.setLineDash([])
-            ctx.fillStyle = colors.net
-            ctx.beginPath()
-            ctx.moveTo(ex, ey)
-            ctx.lineTo(ex - ux * 10 - uy * 5, ey - uy * 10 + ux * 5)
-            ctx.lineTo(ex - ux * 10 + uy * 5, ey - uy * 10 - ux * 5)
-            ctx.closePath()
-            ctx.fill()
-            ctx.setLineDash([6, 5])
+            const size = 9 + w
+            arrow(pb, cx, cy, size)
+            if (ba) arrow(pa, cx, cy, size)
           }
         }
       }
@@ -855,6 +871,8 @@ export default function MapView() {
         const p = toScreen(pos[id])
         return [p[0] + r.left, p[1] + r.top]
       },
+      /** number of reference lines drawn in the last frame */
+      refs: () => refDrawn.current,
       /** average time of one full frame in ms over n frames */
       bench: (n = 60) => {
         const t = performance.now()

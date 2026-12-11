@@ -235,3 +235,24 @@ test('map: zooms out until the whole map is clearly smaller than the pane', asyn
   // but not to nothing
   expect(Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(20)
 })
+
+test('map: links both ways between two pages are one reference line, links counted from the text', async ({ app: page }) => {
+  const a = await idOf('Talous')
+  const b = await idOf('Neuroverkot')
+  const add = async (id: string, text: string) => {
+    const p = await call<{ body: string; hash: string }>('page_get', { id })
+    await call('page_save', { id, body: p.body + '\n' + text + '\n', baseHash: p.hash })
+  }
+  await add(a, `[[${b}|Neuroverkot]] ja taas [[${b}|Neuroverkot]]`)
+  await add(b, `[[${a}|Talous]]`)
+  const g = await call<{ pages: Record<string, { links: string[]; linkN: number[] }> }>('graph')
+  expect(g.pages[a].linkN[g.pages[a].links.indexOf(b)]).toBe(2)
+  const pairs = new Set<string>()
+  let directed = 0
+  for (const [x, p] of Object.entries(g.pages))
+    for (const y of p.links) if (g.pages[y] && x !== y) (directed++, pairs.add([x, y].sort().join('|')))
+  expect(directed).toBeGreaterThan(pairs.size)
+  await page.reload()
+  await show(page, 'map')
+  await expect.poll(() => page.evaluate(() => (window as any).__mkMap.refs())).toBe(pairs.size)
+})

@@ -8,6 +8,8 @@ export interface GPage {
   parents: string[]
   primary: string | null
   links: string[]
+  /** how many links in the text point to each page in `links` (same order) */
+  linkN?: number[]
   missing: string[]
   tags: string[]
   media: string[]
