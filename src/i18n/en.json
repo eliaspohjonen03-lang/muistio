@@ -182,7 +182,7 @@
     "removedHere": "Page removed from this place"
   },
   "map": {
-    "scoped": "Only: {name}", "unscope": "Show the whole map", "scopeHere": "Show only this branch on the map", 
+    "oneBranch": "One branch", "scopePick": "Show only one branch on the map", "scopePickHint": "Click the branch on the map that you want to show.", "scoped": "Only: {name}", "unscope": "Show the whole map", "scopeHere": "Show only this branch on the map", 
     "modes": "Map mode",
     "tree": "Hierarchy",
     "both": "Both",

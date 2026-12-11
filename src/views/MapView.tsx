@@ -10,6 +10,7 @@ import { radial, network, placeNew, primaryKids, branchScope, branchRadial, segC
 import { normFilter, applyFilter, hiddenUnder, shapeKey, activeCount, allTags, chainOf, type MapFilter } from '../map/filter'
 import { mapFlags, fullPane, closeDeskPane, setDesk } from '../state/desk'
 import { Icon } from '../components/Icon'
+import { RowMenu, type MenuState } from '../components/TreeKit'
 
 type Mode = 'tree' | 'both' | 'net' | 'free'
 const MODES: Mode[] = ['tree', 'both', 'net', 'free']
@@ -65,6 +66,9 @@ export default function MapView() {
   const [query, setQuery] = useState('')
   const [panel, setPanel] = useState(false)
   const [knife, setKnife] = useState(false)
+  /** "show only one branch": the next click on the map picks the branch */
+  const [scopePick, setScopePick] = useState(false)
+  const [menu, setMenu] = useState<MenuState | null>(null)
   const [tplName, setTplName] = useState('')
   const knifeLine = useRef<null | [number, number][]>(null)
   /** the "+n" bubbles as drawn last (screen space), for clicks */
@@ -220,11 +224,13 @@ export default function MapView() {
   }
   /** Until the user pans or zooms, the map refits when its pane changes size. */
   const touched = useRef(false)
+  /** Smallest zoom: the whole map can shrink to about 40 % of the pane, but never below 0.4 for a small map. */
+  const zMin = useRef(0.4)
   const zoomAt = (sx: number, sy: number, f: number) => {
     touched.current = true
     const c = cam.current
     const [wx, wy] = toWorld(sx, sy)
-    const z = Math.max(0.4, Math.min(6, c.z * f))
+    const z = Math.max(zMin.current, Math.min(6, c.z * f))
     const { w, h } = size()
     cam.current = { z, x: wx - (sx - w / 2) / z, y: wy - (sy - h / 2) / z }
     redraw()
@@ -258,6 +264,8 @@ export default function MapView() {
       if (dy > 1) z = Math.min(z, (h / 2 - 40) / dy)
       if (dy < -1) z = Math.min(z, (h / 2 - 70) / -dy)
     }
+    const whole = Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0))
+    zMin.current = Math.max(0.02, Math.min(0.4, whole * 0.4))
     z = Math.max(0.4, z)
     cam.current = { x: cx, y: cy - 15 / z, z }
     redraw()
@@ -721,6 +729,8 @@ export default function MapView() {
   }
 
   const onDown = (e: React.PointerEvent) => {
+    // right button: the page menu (onContextMenu), no pan or click
+    if (e.pointerType === 'mouse' && e.button !== 0) return
     const [x, y] = local(e)
     ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, [x, y])
@@ -763,7 +773,7 @@ export default function MapView() {
       const [a, b] = [...pointers.current.values()]
       const nd = Math.hypot(a[0] - b[0], a[1] - b[1])
       const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-      const z = Math.max(0.4, Math.min(6, (d.pinch.z * nd) / Math.max(1, d.pinch.d)))
+      const z = Math.max(zMin.current, Math.min(6, (d.pinch.z * nd) / Math.max(1, d.pinch.d)))
       const { w, h } = size()
       // keep the world point under the original midpoint under the current midpoint
       const wx = (d.pinch.mid[0] - w / 2) / d.cam.z + d.cam.x
@@ -821,8 +831,17 @@ export default function MapView() {
       }
       return
     }
+    if (scopePick) {
+      if (id) {
+        setScopePick(false)
+        setDesk({ scope: id })
+      }
+      return
+    }
     if (id && clusters.has(id) && large) setExpanded((s) => new Set([...s, id]))
-    setSel(id)
+    // a click opens the page in the notes (left half) at once; the map stays as it was
+    setSel(null)
+    if (id) openOnly(id)
   }
 
   // test hook (development builds and e2e only): screen position of a page by title
@@ -922,10 +941,12 @@ export default function MapView() {
             setHover(null)
             setTip(null)
           }}
-          onDoubleClick={(e) => {
+          onContextMenu={(e) => {
+            e.preventDefault()
+            if (mapPick || knife || scopePick) return
             const [x, y] = local(e)
             const id = hit(x, y)
-            if (id) openOnly(id)
+            setMenu(id ? { x: e.clientX, y: e.clientY, id, parent: g.primary(id) } : null)
           }}
           onKeyDown={(e) => {
             const c = cam.current
@@ -937,7 +958,7 @@ export default function MapView() {
             else if (e.key === 'ArrowRight') (cam.current = { ...c, x: c.x + step }), redraw()
             else if (e.key === 'ArrowUp') (cam.current = { ...c, y: c.y - step }), redraw()
             else if (e.key === 'ArrowDown') (cam.current = { ...c, y: c.y + step }), redraw()
-            else if (e.key === 'Escape') knife ? setKnife(false) : setSel(null)
+            else if (e.key === 'Escape') knife ? setKnife(false) : scopePick ? setScopePick(false) : setSel(null)
             else return
             e.preventDefault()
             setCamVer((v) => v + 1)
@@ -1065,6 +1086,24 @@ export default function MapView() {
             </button>
           </div>
         )}
+        {scopePick && (
+          <div className="pban mknife">
+            <span>{t('map.scopePickHint')}</span>
+            <button className="btn ghost" onClick={() => setScopePick(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
+        {menu && g.has(menu.id) && (
+          <RowMenu
+            m={menu}
+            onClose={() => setMenu(null)}
+            extra={[
+              ...(flags && menu.id !== scopeId ? [{ label: t('map.scopeHere'), run: () => setDesk({ scope: menu.id }) }] : []),
+              { label: t('map.near'), run: () => setState({ query: `near:"${g.title(menu.id)}"~2`, view: 'search' }) },
+            ]}
+          />
+        )}
         {panel && !knife && (
           <div className="mfilter" role="dialog" aria-label={t('map.filters')}>
             <div className="mh">
@@ -1093,6 +1132,27 @@ export default function MapView() {
                 {t('map.levelAll')}
               </button>
             </div>
+            {flags && (
+              <>
+                <label className="mfl">{t('map.oneBranch')}</label>
+                <div className="mfrow">
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      setScopePick(true)
+                      setPanel(false)
+                    }}
+                  >
+                    {t('map.scopePick')}
+                  </button>
+                  {scopeId && (
+                    <button className="btn ghost" onClick={() => setDesk({ scope: null })}>
+                      {t('map.unscope')}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
             {!scope && (
               <>
                 <label className="mfl">{t('map.branches')}</label>

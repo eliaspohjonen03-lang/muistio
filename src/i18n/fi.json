@@ -71,7 +71,7 @@
     "everywhere": "Poista sivu kokonaan", "toast": "Sivu siirretty roskakoriin", "removedHere": "Sivu poistettu tästä kohdasta"
   },
   "map": {
-    "scoped": "Rajattu: {name}", "unscope": "Näytä koko kartta", "scopeHere": "Rajaa kartta tähän haaraan", 
+    "oneBranch": "Yksi haara", "scopePick": "Näytä kartalla vain yksi haara", "scopePickHint": "Klikkaa kartalta haaraa, jonka haluat näyttää.", "scoped": "Rajattu: {name}", "unscope": "Näytä koko kartta", "scopeHere": "Rajaa kartta tähän haaraan", 
     "modes": "Kartan tila", "tree": "Hierarkia", "both": "Molemmat", "net": "Verkko", "free": "Oma", "withBranch": "Haara mukana",
     "reset": "Palauta", "lines": "Näytettävät viivat", "lineH": "Hierarkia", "lineS": "Myös toisella sivulla", "lineL": "Viittaukset",
     "newPage": "+ Uusi sivu", "zoomIn": "Lähennä", "zoomOut": "Loitonna", "center": "Keskitä", "relayout": "Järjestä uudelleen",

@@ -1,8 +1,10 @@
 import type { Graph, GPage } from '../api'
 
+// Branch colours go to the top-level pages in order; the first four are the
+// old ones, so existing maps keep their colours and only branches 5–8 change.
 export const PALETTE = {
-  light: { branch: ['#e0621b', '#16789f', '#8a4fc4', '#4a5560'], pane: ['#d92f6f', '#16789f', '#e0621b', '#8a4fc4'], link: '#d92f6f', net: '#d92f6f', tag: '#16789f' },
-  dark: { branch: ['#ff7b33', '#4ff5c6', '#e57bff', '#78b6ff'], pane: ['#ff6fe8', '#4ff5c6', '#ff7b33', '#78b6ff'], link: '#ff6fe8', net: '#ffe14d', tag: '#4ff5c6' },
+  light: { branch: ['#e0621b', '#16789f', '#8a4fc4', '#4a5560', '#e3172f', '#2c9a3a', '#d4247f', '#0e8f9a'], pane: ['#d92f6f', '#16789f', '#e0621b', '#8a4fc4'], link: '#d92f6f', net: '#d92f6f', tag: '#16789f' },
+  dark: { branch: ['#ff7b33', '#4ff5c6', '#e57bff', '#78b6ff', '#ff3348', '#a8f03c', '#ff4f9e', '#3ae0ff'], pane: ['#ff6fe8', '#4ff5c6', '#ff7b33', '#78b6ff'], link: '#ff6fe8', net: '#ffe14d', tag: '#4ff5c6' },
 }
 
 export class G {

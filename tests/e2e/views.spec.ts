@@ -187,3 +187,51 @@ test('map: limited to one branch from the tree menu, and back to the whole map',
   await expect(page.locator('.mscope')).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => Array.isArray((window as any).__mkMap.at('Mökkiremontti')))).toBe(true)
 })
+
+test('map: a click opens the page at once, a right click gives the menu with "show only this branch"', async ({ app: page }) => {
+  await show(page, 'map')
+  await page.waitForTimeout(500)
+  const at = (t: string) => page.evaluate((t) => (window as any).__mkMap.at(t), t)
+  const [x, y] = await at('Opiskelu')
+  await page.mouse.click(x, y)
+  await expect(page.locator('.pane').first()).toContainText('Opiskelu')
+  await expect(page.locator('.dmap .info')).toHaveCount(0)
+  await expect(page.locator('.dmap canvas')).toBeVisible()
+  const [x2, y2] = await at('Projektit')
+  await page.mouse.click(x2, y2, { button: 'right' })
+  await page.locator('.ctxmenu').getByRole('menuitem', { name: 'Show only this branch on the map' }).click()
+  await expect(page.locator('.mscope')).toContainText('Projektit')
+  // the right click opened no page
+  await expect(page.locator('.pane').first()).toContainText('Opiskelu')
+})
+
+test('map: "show only one branch" in the filters, then a click on the branch', async ({ app: page }) => {
+  await show(page, 'map')
+  await page.waitForTimeout(500)
+  await page.locator('.mfbtn').click()
+  await page.getByRole('button', { name: 'Show only one branch on the map' }).click()
+  await expect(page.locator('.dmap .pban')).toContainText('Click the branch')
+  const [x, y] = await page.evaluate(() => (window as any).__mkMap.at('Opiskelu'))
+  await page.mouse.click(x, y)
+  await expect(page.locator('.mscope')).toContainText('Opiskelu')
+  await expect.poll(() => page.evaluate(() => (window as any).__mkMap.at('Mökkiremontti'))).toBeNull()
+})
+
+test('map: zooms out until the whole map is clearly smaller than the pane', async ({ app: page }) => {
+  await show(page, 'map')
+  await page.waitForTimeout(500)
+  const box = (await page.locator('.dmap canvas').boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 400)
+  await page.waitForTimeout(200)
+  const pts: [number, number][] = await page.evaluate(() => {
+    const m = (window as any).__mkMap
+    return ['Projektit', 'Opiskelu', 'Mökkiremontti', 'Neuroverkot', 'Talous'].map((t) => m.at(t)).filter(Boolean)
+  })
+  const xs = pts.map((p) => p[0])
+  const ys = pts.map((p) => p[1])
+  expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(box.width * 0.5)
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(box.height * 0.5)
+  // but not to nothing
+  expect(Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(20)
+})
