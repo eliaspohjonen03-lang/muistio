@@ -103,7 +103,7 @@ export function Picker({ m }: { m: M }) {
           </button>
         )}
         {hits.map((h, i) => (
-          <button key={h.id} id={`pk-${i}`} role="option" aria-selected={i === sel} className={'pki' + (i === sel ? ' sel' : '')} onMouseEnter={() => setSel(i)} onClick={() => choose(i)}>
+          <button key={h.id} id={`pk-${i}`} role="option" aria-selected={i === sel} className={'pki' + (i === sel ? ' sel' : '')} onMouseMove={() => setSel(i)} onClick={() => choose(i)}>
             <span>{h.title}</span>
             {h.path.length > 0 && <small>{h.path.join(' › ')}</small>}
           </button>
@@ -114,7 +114,7 @@ export function Picker({ m }: { m: M }) {
             role="option"
             aria-selected={sel === hits.length}
             className={'pki' + (sel === hits.length ? ' sel' : '')}
-            onMouseEnter={() => setSel(hits.length)}
+            onMouseMove={() => setSel(hits.length)}
             onClick={() => choose(hits.length)}
           >
             <b>{t('picker.create')}</b> {name}

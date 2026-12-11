@@ -256,3 +256,31 @@ test('map: links both ways between two pages are one reference line, links count
   await show(page, 'map')
   await expect.poll(() => page.evaluate(() => (window as any).__mkMap.refs())).toBe(pairs.size)
 })
+
+test('the tree edge and the line between notes and map can be dragged, and are remembered', async ({ app: page }) => {
+  await show(page, 'home')
+  const side = page.locator('.dside')
+  const w0 = (await side.boundingBox())!.width
+  const h = (await page.locator('.dtreesplit').boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(h.x + 120, h.y + 200, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await side.boundingBox())!.width).toBeGreaterThan(w0 + 100)
+  const notes = page.locator('.dnotes')
+  const n0 = (await notes.boundingBox())!.width
+  const s = (await page.locator('.dws > .dsplit').boundingBox())!
+  await page.mouse.move(s.x + s.width / 2, s.y + 300)
+  await page.mouse.down()
+  await page.mouse.move(s.x - 150, s.y + 300, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await notes.boundingBox())!.width).toBeLessThan(n0 - 100)
+  const [w1, n1] = [(await side.boundingBox())!.width, (await notes.boundingBox())!.width]
+  await page.reload()
+  await expect(page.locator('.dnotes')).toBeVisible()
+  expect(Math.abs((await page.locator('.dside').boundingBox())!.width - w1)).toBeLessThan(3)
+  expect(Math.abs((await page.locator('.dnotes').boundingBox())!.width - n1)).toBeLessThan(3)
+  // double-click puts the tree back to its normal width
+  await page.locator('.dtreesplit').dblclick()
+  await expect.poll(async () => (await page.locator('.dside').boundingBox())!.width).toBeLessThan(w0 + 3)
+})

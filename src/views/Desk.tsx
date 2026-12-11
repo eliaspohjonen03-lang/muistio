@@ -14,6 +14,31 @@ import { SettingsView } from './SettingsView'
 
 const MapView = lazy(() => import('./MapView'))
 
+export const TREE_W = 250
+const TREE_MIN = 180
+const TREE_MAX = 560
+const clampTree = (w: number) => Math.round(Math.min(TREE_MAX, Math.min(innerWidth * 0.45, Math.max(TREE_MIN, w))))
+
+/** Drags a separator: `at(x)` gets the pointer's x on every move; the body
+ *  gets the class "resizing" meanwhile (no transitions, no text selection). */
+function dragSep(e: React.PointerEvent, at: (x: number) => void) {
+  if (e.button !== 0) return
+  e.preventDefault()
+  const el = e.currentTarget as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  document.body.classList.add('resizing')
+  const move = (ev: PointerEvent) => at(ev.clientX)
+  const up = () => {
+    document.body.classList.remove('resizing')
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', up)
+    el.removeEventListener('pointercancel', up)
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', up)
+  el.addEventListener('pointercancel', up)
+}
+
 function MapChecks() {
   const t = useT()
   const desk = useStore((s) => s.desk)
@@ -92,7 +117,7 @@ export function DeskSide() {
     )
   }
   return (
-    <aside className={'dside' + (rail ? ' rail' : '')}>
+    <aside className={'dside' + (rail ? ' rail' : '')} style={rail ? undefined : { width: desk.treeW ?? TREE_W }}>
       <nav className="dnav" aria-label={t('app.name')}>
         <button
           className={'dnb' + (homeOn ? ' on' : '')}
@@ -164,6 +189,30 @@ export function DeskSide() {
           <Icon n={rail ? 'right' : 'left'} />
         </button>
       </div>
+      {!rail && (
+        <div
+          className="dsplit dtreesplit"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('desk.treeSplit')}
+          title={t('desk.treeSplit')}
+          tabIndex={0}
+          aria-valuenow={desk.treeW ?? TREE_W}
+          aria-valuemin={TREE_MIN}
+          aria-valuemax={TREE_MAX}
+          onPointerDown={(e) => {
+            const left = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect().left
+            dragSep(e, (x) => setDesk({ treeW: clampTree(x - left) }))
+          }}
+          onDoubleClick={() => setDesk({ treeW: TREE_W })}
+          onKeyDown={(e) => {
+            const d = e.key === 'ArrowLeft' ? -20 : e.key === 'ArrowRight' ? 20 : 0
+            if (!d) return
+            e.preventDefault()
+            setDesk({ treeW: clampTree((desk.treeW ?? TREE_W) + d) })
+          }}
+        />
+      )}
       <div className="dtree" aria-hidden={rail}>
         {!rail && (
           <Crash>
@@ -233,22 +282,18 @@ export function DeskWork() {
   const last = panes.length - 1
   const pal = PALETTE[theme].pane
 
+  // each pane keeps at least 280 px (or 15 % on a small window)
+  const setSplit = (v: number) => {
+    const w = ws.current!.getBoundingClientRect().width
+    const m = Math.min(0.4, Math.max(0.15, 280 / Math.max(1, w)))
+    setDesk({ split: Math.round(Math.min(1 - m, Math.max(m, v)) * 1000) / 1000 })
+  }
   const onSplit = (e: React.PointerEvent) => {
-    const el = e.currentTarget as HTMLElement
     const r = ws.current!.getBoundingClientRect()
-    el.setPointerCapture(e.pointerId)
     setDrag(true)
-    const move = (ev: PointerEvent) => {
-      const v = Math.min(0.8, Math.max(0.2, (ev.clientX - r.left) / r.width))
-      setDesk({ split: Math.round(v * 1000) / 1000 })
-    }
-    const up = () => {
-      setDrag(false)
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-    }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
+    dragSep(e, (x) => setSplit((x - r.left) / r.width))
+    const end = () => (setDrag(false), removeEventListener('pointerup', end, true))
+    addEventListener('pointerup', end, true)
   }
 
   return (
@@ -260,7 +305,25 @@ export function DeskWork() {
           </Crash>
         </div>
       )}
-      {both && <div className="dsplit" role="separator" aria-orientation="vertical" aria-label={t('desk.split')} title={t('desk.split')} onPointerDown={onSplit} />}
+      {both && (
+        <div
+          className="dsplit"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('desk.split')}
+          title={t('desk.split')}
+          tabIndex={0}
+          aria-valuenow={Math.round(desk.split * 100)}
+          onPointerDown={onSplit}
+          onDoubleClick={() => setDesk({ split: 0.5 })}
+          onKeyDown={(e) => {
+            const d = e.key === 'ArrowLeft' ? -0.02 : e.key === 'ArrowRight' ? 0.02 : 0
+            if (!d) return
+            e.preventDefault()
+            setSplit(desk.split + d)
+          }}
+        />
+      )}
       {sm && (
         <div className="dpane dmap" style={{ flex: both ? `${1 - desk.split} 1 0` : '1 1 0' }}>
           <Suspense fallback={<div className="note-s" style={{ padding: 20 }}>{t('common.loading')}</div>}>

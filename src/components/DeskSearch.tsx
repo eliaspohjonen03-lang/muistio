@@ -162,7 +162,7 @@ export function DeskSearch() {
             {ids.map((id, i) => {
               const h = res?.hits[i]
               return (
-                <button key={id} role="option" aria-selected={i === sel} className={'dhit' + (i === sel ? ' sel' : '')} onMouseEnter={() => setSel(i)} onClick={() => open(id)}>
+                <button key={id} role="option" aria-selected={i === sel} className={'dhit' + (i === sel ? ' sel' : '')} onMouseMove={() => setSel(i)} onClick={() => open(id)}>
                   {(h ? h.path.length > 0 : g.path(id).length > 0) && <div className="note-s">{h ? h.path.join(' › ') : pathOf(id)}</div>}
                   <b>
                     <span className="dot" style={{ background: g.has(id) ? g.color(id) : 'var(--mut)', marginRight: 8 }} />

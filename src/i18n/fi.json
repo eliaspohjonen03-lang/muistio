@@ -6,7 +6,7 @@
     "noLines": "Ilman yhteyksiä", "home": "Koti", "homeHint": "Muistiinpanot ja kartta rinnakkain", "map": "Kartta", "notes": "Muistiinpanot", "search": "Haku",
     "settings": "Asetukset", "hier": "Hierarkia", "net": "Verkko", "own": "Oma asettelu", "full": "Koko ruudulle: {name}",
     "unfull": "Palauta jako", "close": "Sulje: {name}", "toggle": "Näytä tai piilota: {name}", "hideTree": "Piilota puu",
-    "showTree": "Näytä puu", "split": "Raahaa ruutujen kokoa", "layers": "Kartan näkymä", "searchHelp": "Hakukielen ohje",
+    "showTree": "Näytä puu", "treeSplit": "Raahaa puun leveyttä (tuplaklikkaus palauttaa)", "split": "Raahaa ruutujen kokoa (tuplaklikkaus palauttaa)", "layers": "Kartan näkymä", "searchHelp": "Hakukielen ohje",
     "closeSearch": "Sulje haku", "closeOver": "Sulje sivu – kartta tulee näkyviin"
   },
   "common": {

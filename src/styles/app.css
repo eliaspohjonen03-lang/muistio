@@ -430,9 +430,16 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .dpane > .view { position: absolute; inset: 0; }
 .dset { flex: 1 1 0; background: var(--bg); }
 .dset > .view { overflow: auto; }
-.dsplit { flex: none; width: 9px; margin: 0 -4px; position: relative; z-index: 8; cursor: col-resize; touch-action: none; }
-.dsplit::after { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--line); transition: background .12s, box-shadow .12s; }
-.dsplit:hover::after, .dws.dragging .dsplit::after { background: var(--link); box-shadow: 0 0 0 1px var(--link); }
+.dsplit { flex: none; width: 13px; margin: 0 -6px; position: relative; z-index: 8; cursor: col-resize; touch-action: none; }
+.dsplit:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--link); }
+.dsplit:focus-visible::after { background: var(--link); box-shadow: 0 0 0 1px var(--link); }
+/* the side tree's right edge */
+.dtreesplit { position: absolute; top: 0; bottom: 0; right: 0; width: 10px; margin: 0; z-index: 9; }
+.dtreesplit::after { left: auto; right: 0; background: transparent; }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+body.resizing .dside { transition: none; }
+.dsplit::after { content: ''; position: absolute; top: 0; bottom: 0; left: 6px; width: 1px; background: var(--line); transition: background .12s, box-shadow .12s; }
+.dsplit:hover::after, .dws.dragging .dsplit::after, body.resizing .dsplit:hover::after { background: var(--link); box-shadow: 0 0 0 1px var(--link); }
 .v-pages.desk .panes { inset: 0; }
 .dphead { align-items: center; margin: -6px 0 6px; flex-wrap: nowrap; }
 .dphead .crumb { flex: 0 1 auto; min-width: 0; padding-top: 0; }

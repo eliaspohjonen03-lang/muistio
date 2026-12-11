@@ -25,6 +25,8 @@ export interface Desk {
   full: null | 'notes' | 'map'
   /** share of the width for the notes pane when both are shown */
   split: number
+  /** width of the side tree in px (dragged from its edge; default TREE_W) */
+  treeW?: number
   treeHidden: boolean
   search: boolean
   /** map checkboxes; null = not chosen yet (first run: hierarchy and network on) */
