@@ -99,7 +99,7 @@ let state: State = {
   graphVer: 0,
   settings: null,
   lang: 'fi',
-  theme: 'light',
+  theme: 'dark',
   view: 'pages',
   panes: [],
   toasts: [],

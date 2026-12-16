@@ -20,7 +20,7 @@ export async function boot() {
   const lang = s.lang ?? systemLang()
   let theme = s.theme
   if (!theme) {
-    theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    theme = 'dark'
     await api.setSettings({ theme })
   }
   applyTheme(theme)

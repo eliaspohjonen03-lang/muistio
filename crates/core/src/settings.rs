@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     #[serde(default)]
     pub vault: Option<String>,
-    /// "light" | "dark"; None until first run picks from the system.
+    /// "light" | "dark"; None until the first run sets it to "dark".
     #[serde(default)]
     pub theme: Option<String>,
     /// "fi" | "en"; None = system language.

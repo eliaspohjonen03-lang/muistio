@@ -159,7 +159,7 @@ Asetukset-näkymässä: teema, kieli, muistiinpanokansio, roskakori (avaa ja tyh
 
 ### Teemat
 
-Teemoja on kaksi. Ensimmäisellä käynnistyksellä teema valitaan järjestelmän vaalean tai tumman tilan mukaan, ja sen jälkeen valinta muistetaan.
+Teemoja on kaksi. Oletuksena on tumma teema. Ensimmäisellä käynnistyksellä teemaksi asetetaan tumma, ja sen jälkeen käyttäjän valinta muistetaan.
 
 - **Vaalea = kierrevihko:** paperinvalkoinen pohja, siniset vaakaviivat 32 px välein, punainen marginaaliviiva, kierreselkä sivun vasemmassa reunassa, kartalla ruutupaperi. Fontti Kalam (otsikot vahvennettuina). Valittu välilehti merkitään korostuskynän vedolla. Välilehdet eivät saa näyttää kansioiden osiolapuilta.
 - **Tumma = Neon grafiitti:** lähes musta tasainen pohja (#111214, sivut #18191c), kirkkaat hehkuvat värit, sivujen reunoissa, linkeissä ja kartan viivoissa hehku. Fontit Fredoka (otsikot) ja Nunito (teksti).
