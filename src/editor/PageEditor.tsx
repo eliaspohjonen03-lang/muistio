@@ -73,6 +73,8 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   const [data, setData] = useState<PageData | null>(null)
   const [editing, setEditing] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  /** where Esc puts the focus on the desktop: Tab then moves on to what comes after the text */
+  const afterRef = useRef<HTMLSpanElement>(null)
   const st = useRef({ hash: '', saved: '', meta: null as MdMeta | null, timer: 0 as any, saving: null as Promise<void> | null, sig: '', loaded: false, dirty: false, editing: false })
   const hooksRef = useRef<EdHooks | null>(null)
   const entryRef = useRef<Entry | null>(null)
@@ -359,7 +361,9 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   }
   const endEdit = () => {
     if (live) {
-      editor?.commands.blur()
+      // Tab indents while writing, so Esc is the way out of the text
+      if (afterRef.current) afterRef.current.focus({ preventScroll: true })
+      else editor?.commands.blur()
       return
     }
     if (!editor || !st.current.editing) return
@@ -500,7 +504,24 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
   }
 
   const actions: EdActions = {
-    pick: (kind) => hooksRef.current?.onPick(kind, editor!),
+    pick: (kind) => {
+      // selected text becomes the text of the link, whatever page it goes to
+      const sel = editor?.state.selection
+      if (kind === 'link' && sel && !sel.empty && sel.$from.sameParent(sel.$to) && sel.$from.parent.isTextblock) return selAsLink(sel)
+      hooksRef.current?.onPick(kind, editor!)
+    },
+    attach: async () => {
+      if (!editor) return
+      const r = await openModal<{ id?: string } | null>({ kind: 'picker', mode: 'attach', host: id })
+      if (!r?.id) return
+      await flush()
+      try {
+        await api.attach(id, r.id)
+        await reloadGraph()
+      } catch (e: any) {
+        toast(tt('common.error', { msg: String(e?.message ?? e) }))
+      }
+    },
     tag: async () => {
       const v = await openModal<string | null>({ kind: 'prompt', title: tt('toolbar.tag'), label: tt('toolbar.tag'), value: '' })
       editor?.view.focus()
@@ -660,6 +681,7 @@ export function PageEditor({ id, nested, onReady }: { id: string; nested?: boole
       >
         {data?.broken && <div className="warn">{t('pages.brokenWarn', { msg: data.broken })}</div>}
         <EditorContent editor={editor} />
+        <span ref={afterRef} tabIndex={-1} className="ed-after" />
         {selMenu && editor && (
           <CtxMenu
             x={selMenu.x}

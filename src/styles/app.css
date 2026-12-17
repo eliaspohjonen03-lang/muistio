@@ -23,6 +23,8 @@
   --rule: #c4d6ee;
   --margin: #f2a7a7;
   --hl: #ffe46b;
+  /* a highlighter stroke over the letters (light theme) */
+  --marker: linear-gradient(176deg, transparent 20%, color-mix(in srgb, var(--hl) 88%, transparent) 20% 80%, transparent 80%);
   --hole: #c9ced6;
   --mark: #ffe08a;
   --fb: 'Kalam', system-ui, sans-serif;
@@ -71,7 +73,7 @@ mark, .hl { background: var(--mark); color: inherit; border-radius: 3px; }
 .tabs { display: flex; gap: 4px; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
 .tabs button { flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: none; color: var(--ink); font-weight: 600; font-size: 15px; min-height: 44px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 :root[data-theme='light'] .tabs button { font-family: var(--fh); font-weight: 700; font-size: 20px; border-radius: 0; padding: 6px 10px; }
-:root[data-theme='light'] .tabs button[aria-selected='true'] { background: linear-gradient(176deg, transparent 52%, var(--hl) 52% 88%, transparent 88%); }
+:root[data-theme='light'] .tabs button[aria-selected='true'] { background: linear-gradient(176deg, transparent 30%, color-mix(in srgb, var(--hl) 88%, transparent) 30% 74%, transparent 74%); }
 :root[data-theme='dark'] .tabs button[aria-selected='true'] { background: #25272c; color: #fff; box-shadow: 0 0 0 1.5px var(--link), 0 0 16px color-mix(in srgb, var(--link) 55%, transparent); }
 .hb { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 14px var(--fb); border-radius: 999px; padding: 8px 14px; min-height: 44px; min-width: 44px; cursor: pointer; white-space: nowrap; }
 .hb.on { background: var(--ink); color: var(--bg); }
@@ -92,7 +94,7 @@ mark, .hl { background: var(--mark); color: inherit; border-radius: 3px; }
 .seg { display: flex; background: var(--card); border-radius: 999px; padding: 3px; box-shadow: 0 2px 8px #0002; }
 .seg button { border: 0; background: none; color: var(--ink); font: 600 14px var(--fb); padding: 7px 13px; border-radius: 999px; min-height: 38px; cursor: pointer; white-space: nowrap; }
 .seg button.on, .seg button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
-:root[data-theme='light'] .seg button.on, :root[data-theme='light'] .seg button[aria-pressed='true'] { background: linear-gradient(176deg, transparent 45%, var(--hl) 45% 92%, transparent 92%); color: var(--ink); }
+:root[data-theme='light'] .seg button.on, :root[data-theme='light'] .seg button[aria-pressed='true'] { background: linear-gradient(176deg, transparent 28%, color-mix(in srgb, var(--hl) 88%, transparent) 28% 76%, transparent 76%); color: var(--ink); }
 :root[data-theme='dark'] .seg { background: #1d1f23; box-shadow: 0 0 0 1px #2c2e34; }
 :root[data-theme='dark'] .seg button.on, :root[data-theme='dark'] .seg button[aria-pressed='true'] { background: #25272c; color: #fff; box-shadow: 0 0 0 1.5px var(--link), 0 0 16px color-mix(in srgb, var(--link) 55%, transparent); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
@@ -129,12 +131,23 @@ pre.raw { white-space: pre-wrap; font: 13px/1.5 var(--mono); }
 /* editor */
 .ed { min-height: 1.6em; border-radius: 6px; outline: none; }
 .ed .ProseMirror { outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 1.6em; }
-.ed.editing .ProseMirror { box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc, var(--link)) 45%, transparent), 0 0 0 6px color-mix(in srgb, var(--pc, var(--link)) 10%, transparent); border-radius: 6px; cursor: text; }
+.ed-after { outline: none; }
+.ed.editing .ProseMirror, .ed .ProseMirror:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc, var(--link)) 45%, transparent), 0 0 0 6px color-mix(in srgb, var(--pc, var(--link)) 10%, transparent); border-radius: 6px; cursor: text; }
 .ed:not(.editing) .ProseMirror { cursor: default; }
 .ed .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--mut); float: left; height: 0; pointer-events: none; }
 .ed .ProseMirror > * { margin: 0 0 12px; }
 :root[data-theme='light'] .ed .ProseMirror > * { margin: 0 0 32px; }
-:root[data-theme='light'] .ed .ProseMirror > ul, :root[data-theme='light'] .ed .ProseMirror > ol { margin-bottom: 32px; }
+/* Light theme: each text block draws the lines of the paper under its own text, so the text sits
+   on them wherever the block is (the page's own lines are behind it, for the rest of the page).
+   The line is 2 px under the baseline of the body text (Kalam 17 px on a 32 px line); headings
+   are moved down onto a line. The space after a block is part of it, so it is lined too. */
+:root[data-theme='light'] .ed .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) { margin-bottom: 0; padding-bottom: 32px; background: var(--bg) repeating-linear-gradient(to bottom, transparent 0 22px, var(--rule) 22px 23px, transparent 23px 32px); }
+:root[data-theme='light'] .ed .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote):last-child { padding-bottom: 0; }
+/* two lines high, the baseline 2 px above the second line (padding + line box = 64 px) */
+:root[data-theme='light'] .ed .ProseMirror > h1 { padding-top: 24px; line-height: 40px; }
+:root[data-theme='light'] .ed .ProseMirror > h2 { padding-top: 28px; line-height: 36px; }
+:root[data-theme='light'] .ed blockquote > * { margin: 0; }
+:root[data-theme='light'] .sub { line-height: 32px; }
 .ed h1, .ed h2, .ed h3, .ed h4, .ed h5, .ed h6 { font-family: var(--fh); line-height: 1.2; }
 .ed h1 { font-size: 30px; } .ed h2 { font-size: 24px; } .ed h3 { font-size: 20px; } .ed h4, .ed h5, .ed h6 { font-size: 17px; }
 :root[data-theme='light'] .ed h1, :root[data-theme='light'] .ed h2 { line-height: 64px; margin: 0; }
@@ -161,7 +174,7 @@ pre.raw { white-space: pre-wrap; font: 13px/1.5 var(--mono); }
 .ed hr { border: 0; border-top: 2px solid var(--line); }
 .ed a.web { color: var(--link); }
 .ed mark { background: var(--mark); }
-:root[data-theme='light'] .ed mark { background: linear-gradient(176deg, transparent 30%, var(--hl) 30% 92%, transparent 92%); }
+:root[data-theme='light'] .ed mark { background: var(--marker); padding: 0 2px; margin: 0 -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .ed table { border-collapse: collapse; width: 100%; table-layout: fixed; line-height: 1.5; }
 .ed th, .ed td { border: 1px solid var(--line); padding: 4px 8px; vertical-align: top; background: var(--card); }
 .ed th { font-weight: 700; background: color-mix(in srgb, var(--ink) 6%, var(--card)); }
@@ -188,6 +201,7 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .subh .subt { border: 0; background: none; color: var(--ink); font: 700 16px var(--fb); cursor: pointer; padding: 4px 2px; text-align: start; }
 .subb { padding: 2px 0 6px 18px; }
 .subb > .ed .ProseMirror > * { margin-bottom: 10px; }
+:root[data-theme='light'] .subb > .ed .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) { margin-bottom: 0; }
 .grip { border: 0; background: none; color: var(--mut); cursor: grab; font-size: 15px; width: 22px; padding: 0; touch-action: none; flex: none; min-height: 36px; }
 .sub.dragging { opacity: .4; }
 .dropline { height: 4px; border-radius: 2px; background: var(--link); margin: 4px 0; }
@@ -203,13 +217,19 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .audio-row button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; flex: none; font-size: 16px; }
 
 /* toolbar */
-.etb { display: flex; position: sticky; top: -18px; z-index: 3; margin: 0 -26px 12px; padding: 8px 18px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); line-height: 1.3; scrollbar-width: thin; }
+.etb { display: flex; position: sticky; top: -18px; z-index: 3; margin: 0 -26px 12px; padding: 5px 18px; gap: 5px; align-items: center; flex-wrap: nowrap; overflow-x: auto; background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); line-height: 1.3; scrollbar-width: thin; }
 :root[data-theme='light'] .etb { margin-left: -76px; padding-left: 70px; }
-.etb button { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 13px var(--fb); border-radius: 999px; padding: 5px 11px; min-height: 36px; cursor: pointer; white-space: nowrap; flex: none; }
+.etb button { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 13px var(--fb); border-radius: 999px; padding: 3px 10px; min-height: 32px; cursor: pointer; white-space: nowrap; flex: none; }
 .etb button.on { background: color-mix(in srgb, var(--link) 18%, var(--card)); border-color: var(--link); }
 .etb button.done { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .etb .grp { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
-.etb .grp button { border: 0; border-radius: 0; min-width: 34px; padding: 5px 8px; }
+.etb .grp button { border: 0; border-radius: 0; min-width: 32px; padding: 3px 8px; }
+.etb .mb { min-width: 44px; }
+.ctxmenu.etm button { min-height: 36px; padding: 6px 12px; font: 15px var(--fb); color: var(--ink); }
+.ctxmenu.etm button.on { font-weight: 700; background: color-mix(in srgb, var(--link) 12%, transparent); }
+.ctxmenu.etm button.on::after { content: ' ✓'; }
+.ctxmenu.etm button.m-h1 { font: 700 22px var(--fh); } .ctxmenu.etm button.m-h2 { font: 700 19px var(--fh); } .ctxmenu.etm button.m-h3 { font: 700 17px var(--fh); }
+.ctxmenu.etm button.fb { font-weight: 800; } .ctxmenu.etm button.fi { font-style: italic; } .ctxmenu.etm button.fs { text-decoration: line-through; } .ctxmenu.etm button.fh { background: var(--mark); }
 .etb .grp button + button { border-left: 1px solid var(--line); }
 .etb .sepv { width: 1px; background: var(--line); flex: none; margin: 4px 2px; }
 
@@ -229,6 +249,10 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .sr { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px calc(6px + var(--d) * 14px); border-radius: 7px; cursor: pointer; min-height: 32px; font-size: 14px; line-height: 1.3; }
 .sr:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .sr.on { background: color-mix(in srgb, var(--bc) 18%, transparent); font-weight: 700; }
+:root[data-theme='light'] .sr.on { background: none; }
+:root[data-theme='light'] .sr.on:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+/* the page's own colour, see-through, as a highlighter stroke over its name */
+:root[data-theme='light'] .sr.on .stt { flex: 0 1 auto; margin-right: auto; padding: 0 3px; background: linear-gradient(176deg, transparent 20%, color-mix(in srgb, var(--bc) 34%, transparent) 20% 80%, transparent 80%); }
 .sr.drop-in { outline: 2px solid var(--link); }
 .sr.dragging { opacity: .4; }
 .stw { border: 0; background: none; color: var(--mut); width: 18px; padding: 0; font-size: 11px; cursor: pointer; flex: none; min-height: 24px; }
@@ -404,7 +428,8 @@ a.ich::before { content: '▸ '; color: var(--bc); }
 .dnb .dl { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 /* selection drawn inside the button so the sidebar never clips it */
 :root[data-theme='dark'] .dnb.on { background: #25272c; color: #fff; box-shadow: inset 0 0 0 1.5px var(--link), inset 0 0 14px color-mix(in srgb, var(--link) 30%, transparent); }
-:root[data-theme='light'] .dnb.on { background: linear-gradient(176deg, transparent 52%, var(--hl) 52% 88%, transparent 88%); }
+:root[data-theme='light'] .dnb.on { background: none; }
+:root[data-theme='light'] .dnb.on .dl { flex: 0 1 auto; margin-right: auto; padding: 0 3px; background: var(--marker); }
 .dsw { width: 28px; height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 22%, transparent); position: relative; flex: none; transition: background .15s; }
 .dsw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); transition: transform .15s; }
 .dsw.y { background: var(--link); }

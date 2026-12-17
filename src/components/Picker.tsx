@@ -75,6 +75,8 @@ export function Picker({ m }: { m: M }) {
       <input
         className="inp"
         autoFocus
+        // a prefilled search (e.g. the selected text) is replaced by what is typed
+        onFocus={(e) => e.currentTarget.select()}
         value={q}
         placeholder={t('picker.placeholder')}
         aria-label={t('picker.placeholder')}

@@ -123,7 +123,7 @@
     "drawing": "Drawing",
     "audio": "Audio",
     "video": "Video",
-    "subpage": "+ Subpage",
+    "subpage": "New subpage", "subpages": "Subpages", "subpageShort": "Subpage", "attachShort": "Add a page", "fromSelectionShort": "From selection", "attach": "Add an existing page as a subpage", "style": "Text style", "insert": "Insert",
     "fromSelection": "Subpage from selection",
     "linkText": "Edit the link text", "linkTextHint": "Link text (the link goes to {name})", "linkTitle": "Use the page name", "unlink": "Make it plain text", "asLink": "Make a link", "asTag": "Make a tag", "asSub": "Make a subpage", "selMenu": "Selection", "noTag": "A tag needs letters", "selectFirst": "Select some text first",
     "done": "Done",

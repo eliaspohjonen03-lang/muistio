@@ -8,6 +8,8 @@ export interface EdActions {
   tag(): void
   webLink(): void
   subpage(): void
+  /** adds an existing page as a subpage of the page being edited */
+  attach(): void
   fromSelection(): void
   media(kind: 'image' | 'drawing' | 'audio' | 'video'): void
   done(): void

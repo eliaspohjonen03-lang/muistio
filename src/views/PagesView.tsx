@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react
 import { useStore, setState, getState, type Pane } from '../state/store'
 import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
-import { openFrom, openOnly, closePane, openAllSubs, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt, updatePane } from '../state/actions'
+import { openFrom, openOnly, openMain, closePane, openAllSubs, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt, updatePane } from '../state/actions'
 import { setOutsideDrop, setIntoDrop } from '../editor/drag'
 import { flatten, gapTarget, startRowDrag, clickSuppressed, longPress, RowMenu, type MenuState } from '../components/TreeKit'
 import { open as openModal, anyOpen } from '../state/modals'
@@ -83,7 +83,7 @@ export function SideTree({ bare = false }: { bare?: boolean }) {
         aria-selected={openIds.has(r.id)}
         tabIndex={0}
         data-tree={r.id}
-        onClick={() => !clickSuppressed() && openOnly(r.id)}
+        onClick={() => !clickSuppressed() && openMain(r.id)}
         onContextMenu={(e) => {
           e.preventDefault()
           setMenu({ x: e.clientX, y: e.clientY, id: r.id, parent: r.parent })
@@ -94,7 +94,7 @@ export function SideTree({ bare = false }: { bare?: boolean }) {
           startRowDrag(e, r.id, r.parent, g.title(r.id))
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') openOnly(r.id)
+          if (e.key === 'Enter') openMain(r.id)
           else if (e.key === 'ArrowRight' && r.kids) setManual((m) => ({ ...m, [r.path]: true }))
           else if (e.key === 'ArrowLeft') setManual((m) => ({ ...m, [r.path]: false }))
           else if (e.key === 'Delete') deletePage(r.id, r.parent)

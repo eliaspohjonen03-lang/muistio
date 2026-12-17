@@ -200,7 +200,8 @@ Sivut luetaan ja muokataan samassa näkymässä: erillistä muokkausnäkymää e
 - Sivun nimi muokataan kaksoisklikkaamalla polkurivin nimeä tai yläpalkin nimeä. Enter siirtää kursorin tekstiin. Uusi sivu avautuu nimi valittuna.
 - Kun kirjoittaa `[[`, aukeaa sivuhaku: Enter valitsee, ja "+ Luo uusi sivu: X" luo sivun ylimmälle tasolle. `![[` avaa saman haun ja lisää tekstin sisäisen alaosion; uusi sivu luodaan tämän sivun alaosioksi. Kokonaan kirjoitettu `[[Nimi]]` muuttuu linkiksi ja `#sana` + välilyönti tagiksi.
 - Linkki sivuun, jota ei ole, näkyy himmeänä. Sen klikkaus luo sivun.
-- Työkalurivi: Linkki, Tagi, lista (• 1.), ⇤ ⇥, Otsikko (H1–H3), Lihavointi, Kursiivi, Yliviivaus, Korostus, Taulukko, Tehtävä, Lainaus, Koodi, Kuva, Piirros, Ääni, + Alaosio, Valinnasta alaosio, Valmis. Kapealla näytöllä rivi vierii vaakasuunnassa.
+- Työkalurivi on yksi rivi: Linkki, Tagi, lista (• 1. ☑), ⇤ ⇥, Aa (tekstin muotoilu: tavallinen teksti, otsikot H1–H3, lihavointi, kursiivi, yliviivaus, korostus, lainaus, koodi), + (lisää: taulukko, kuva, piirros, ääni, video), alaosiot (+ Alaosio, Liitä sivu, Valinnasta) ja Valmis. Taulukossa ollessa rivillä on myös Taulukko-valikko. Kapealla näytöllä rivi vierii vaakasuunnassa.
+- Kun tekstiä on maalattu, Linkki tekee siitä linkin mihin tahansa sivuun, ja maalattu teksti jää linkin tekstiksi.
 
 ### Muotoilut ja pikanäppäimet
 

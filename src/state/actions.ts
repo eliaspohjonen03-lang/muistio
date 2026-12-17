@@ -128,6 +128,19 @@ export function openOnly(id: string, focusTitle = false) {
   setState({ panes: [newPane(id, null, { focusTitle })], view: 'pages' })
 }
 
+/**
+ * Opens `id` from the page tree. On the desktop only the main (first) page changes and the pages
+ * opened beside it stay; on a phone it is the only page, as with `openOnly`.
+ */
+export function openMain(id: string) {
+  const s = getState()
+  if (s.narrow || s.panes.length < 2) return openOnly(id)
+  touch(id)
+  if (s.panes[0].id === id) return setState({ view: 'pages' })
+  // the page beside was opened from something on the old main page: no curve to the new one
+  setState((x) => ({ panes: [newPane(id), ...x.panes.slice(1).map((p, i) => (i === 0 ? { ...p, from: null } : p))], view: 'pages' }))
+}
+
 /** Opens `id` next to pane `k`; panes right of `k` close. */
 export function openFrom(k: number, id: string, fromKey: string | null, focusTitle = false) {
   touch(id)

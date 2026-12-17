@@ -106,6 +106,51 @@ test.describe('editor', () => {
     await expect.poll(() => body('Lineaarialgebra')).toContain('- eka\n- toka\n- kolmas\n- neljäs')
   })
 
+  test('the Link button makes the selected text a link to any page, keeping the text', async ({ app: page }) => {
+    await openPage(page, 'Lineaarialgebra')
+    const ed = page.locator('.pane').last().locator('.ed').first()
+    await ed.locator('.ProseMirror > p').first().dblclick()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Lue tästä lisää')
+    // select "tästä"
+    for (let i = 0; i < ' lisää'.length; i++) await page.keyboard.press('ArrowLeft')
+    for (let i = 0; i < 'tästä'.length; i++) await page.keyboard.press('Shift+ArrowLeft')
+    await page.getByRole('toolbar').getByRole('button', { name: /Link/ }).click()
+    // the selected text is in the search, and typing replaces it
+    await expect(page.locator('.modal input')).toHaveValue('tästä')
+    await page.keyboard.type('Neuroverk')
+    await expect(page.locator('.modal [role=option]').first()).toContainText('Neuroverkot')
+    await page.keyboard.press('Enter')
+    await expect(ed.locator('a.wl', { hasText: 'tästä' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => body('Lineaarialgebra')).toMatch(/Lue \[\[\w+\|tästä\]\] lisää/)
+  })
+
+  test('the toolbar is one row; text styles and things to insert are in its menus', async ({ app: page }) => {
+    await openPage(page, 'Lineaarialgebra')
+    const ed = page.locator('.pane').last().locator('.ed').first()
+    await ed.locator('.ProseMirror > p').first().dblclick()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Otsikoksi')
+    const bar = page.getByRole('toolbar')
+    const h = await bar.evaluate((el) => el.getBoundingClientRect().height)
+    expect(h).toBeLessThan(60)
+    await bar.getByRole('button', { name: /Text style/ }).click()
+    await page.getByRole('menu').getByRole('menuitemcheckbox', { name: 'Heading 2' }).click()
+    await expect(ed.locator('h2', { hasText: 'Otsikoksi' })).toBeVisible()
+    await expect(ed.locator('.ProseMirror')).toBeFocused()
+    // subpages have their own buttons, the rest to insert is behind +
+    await expect(bar.getByRole('button', { name: /Add an existing page as a subpage/ })).toBeVisible()
+    await bar.getByRole('button', { name: /Insert/ }).click()
+    await expect(page.getByRole('menu').getByRole('menuitemcheckbox', { name: 'Drawing' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => body('Lineaarialgebra')).toContain('## Otsikoksi')
+  })
+
   test('right click on selected text makes it a tag, a link or a subpage', async ({ app: page }) => {
     await openPage(page, 'Lineaarialgebra')
     const ed = page.locator('.pane').last().locator('.ed').first()

@@ -37,6 +37,8 @@ test('everything on the pages view is reachable with the keyboard and focus is v
     if (!f) continue
     expect(f.visible, `focus ring on ${f.name}`).toBe(true)
     seen.add(f.name)
+    // in the text Tab indents; Esc leaves the text and Tab moves on after it
+    if (await page.evaluate(() => !!document.activeElement?.closest('.ProseMirror'))) await page.keyboard.press('Escape')
   }
   for (const name of want) expect([...seen].some((s) => s.includes(name)), name).toBe(true)
 })

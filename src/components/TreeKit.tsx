@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
-import { movePage, openOnly, openFrom, deletePage, renamePage, newAt, detachPage, t as tt } from '../state/actions'
+import { movePage, openMain, openFrom, deletePage, renamePage, newAt, detachPage, t as tt } from '../state/actions'
 import { getState } from '../state/store'
 import { open as openModal } from '../state/modals'
 
@@ -200,7 +200,7 @@ export function RowMenu({ m, onClose, extra = [] }: { m: MenuState; onClose: () 
           {x.label}
         </button>
       ))}
-      <button role="menuitem" onClick={run(() => openOnly(m.id))}>
+      <button role="menuitem" onClick={run(() => openMain(m.id))}>
         {t('common.open')}
       </button>
       {getState().panes.length > 0 && (
