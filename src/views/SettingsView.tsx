@@ -1,4 +1,3 @@
-import { runTour } from '../tour/script'
 import { useEffect, useState } from 'react'
 import { useT } from '../i18n'
 import { useStore, toast } from '../state/store'
@@ -72,9 +71,6 @@ export function SettingsView() {
             )}
             <button className="btn ghost" onClick={() => openModal({ kind: 'howto' })}>
               {t('settings.howSaved')}
-            </button>
-            <button className="btn ghost" title={t('tour.showHint')} onClick={() => runTour()}>
-              {t('tour.show')}
             </button>
             <button
               className="btn ghost"

@@ -1,6 +1,5 @@
-// First run: the look (with a page shown in it), then the notes folder, then the
-// tour. Later, when the last folder cannot be opened, only the folder step shows.
-import { runTour } from '../tour/script'
+// First run: the look (with a page shown in it), then the notes folder.
+// Later, when the last folder cannot be opened, only the folder step shows.
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { api, isTauri } from '../api'
@@ -77,7 +76,6 @@ export function Welcome() {
       setState({ openError: null })
       await afterOpen(r.root)
       openProblems(r.problems)
-      if (first && !example) runTour()
     } catch (e) {
       toast(t('common.error', { msg: String(e) }))
     }
