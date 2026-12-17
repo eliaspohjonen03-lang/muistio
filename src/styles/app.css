@@ -474,6 +474,8 @@ body.resizing .dside { transition: none; }
 .dphead .crumb { flex: 0 1 auto; min-width: 0; padding-top: 0; }
 .dphead .crumb .et { font: 700 22px var(--fh); }
 :root[data-theme='light'] .dphead .crumb .et { font-size: 28px; }
+.dphead.searching { position: sticky; top: -18px; z-index: 6; margin: -10px -26px 2px; padding: 4px 26px; background: var(--bg); border-bottom: 1px solid var(--line); }
+:root[data-theme='light'] .dphead.searching { margin-left: -76px; padding-left: 76px; }
 .dphead .ib.dt { display: grid; place-items: center; padding: 0; width: 36px; flex: none; }
 .dmap .ctl .dtools { margin-left: 0; }
 .dtools button { display: grid; place-items: center; width: 44px; }
@@ -486,8 +488,13 @@ body.resizing .dside { transition: none; }
 .dstat { padding: 4px 10px; }
 .dhint { margin: 2px 2px 6px; padding: 8px 10px; border-radius: 9px; background: color-mix(in srgb, var(--tag) 12%, transparent); font-size: 14px; }
 .dhint code, .dhelp code { font: 13px var(--mono); color: var(--ink); font-weight: 700; }
+.drow { display: flex; align-items: center; gap: 4px; border-radius: 9px; }
+.drow.sel { background: color-mix(in srgb, var(--link) 13%, transparent); }
+.drow .dhit { flex: 1 1 auto; min-width: 0; }
+.dbeside { flex: none; align-self: center; margin-right: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 13px var(--fb); border-radius: 999px; padding: 3px 10px; min-height: 30px; cursor: pointer; white-space: nowrap; opacity: 0.55; }
+.drow.sel .dbeside, .dbeside:focus-visible { opacity: 1; }
+.dbeside:hover { border-color: var(--link); }
 .dhit { display: block; width: 100%; text-align: start; border: 0; background: none; color: inherit; font: inherit; padding: 8px 10px; border-radius: 9px; cursor: pointer; line-height: 1.4; }
-.dhit.sel { background: color-mix(in srgb, var(--link) 13%, transparent); }
 .dhit b { font-size: 16px; }
 .dhit .why { display: inline-flex; margin: 0 0 0 8px; vertical-align: 2px; }
 .dhit .snip { font-size: 13.5px; color: var(--mut); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

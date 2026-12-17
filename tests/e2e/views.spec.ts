@@ -313,3 +313,34 @@ test('opening a page from the tree changes only the main page; pages opened besi
   await expect(pane(0).locator('.phead')).toContainText('Opiskelu')
   await expect(pane(1).locator('.phead')).toContainText('Mökkiremontti')
 })
+
+test('search: opening it keeps the text in place; a hit opens alongside', async ({ app: page }) => {
+  await show(page, 'home')
+  await openPage(page, 'Sähkösuunnitelma')
+  const ps = page.locator('.dnotes .ps').first()
+  // a long page, scrolled down
+  await ps.evaluate((el) => {
+    const pad = document.createElement('div')
+    pad.id = 'pad'
+    pad.style.height = '3000px'
+    el.appendChild(pad)
+    el.scrollTop = 600
+  })
+  const padY = async () => (await page.locator('#pad').boundingBox())!.y
+  const before = await padY()
+  await page.locator('.dside [data-desk-search]').click()
+  const input = page.locator('.dsearch input')
+  await expect(input).toBeFocused()
+  await page.waitForTimeout(200)
+  expect(Math.abs((await padY()) - before)).toBeLessThan(2)
+  // the search row is at the top of what is shown
+  const pb = (await ps.boundingBox())!
+  const ib = (await input.boundingBox())!
+  expect(ib.y).toBeGreaterThanOrEqual(pb.y - 1)
+  expect(ib.y).toBeLessThan(pb.y + 200)
+  await input.fill('budjetti')
+  await page.waitForTimeout(400)
+  await page.locator('.drow').first().locator('.dbeside').click()
+  await expect(page.locator('.pane').first().locator('.phead')).toContainText('Sähkösuunnitelma')
+  await expect(page.locator('.pane').last().locator('.phead')).toContainText('Budjetti 2027')
+})
