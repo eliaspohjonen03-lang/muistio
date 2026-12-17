@@ -207,6 +207,7 @@ impl Workspace {
                 ws.insert_meta(m);
             }
             ws.open_problems = ws.reconcile()?.problems;
+            ws.migrate_lists();
             ws.index.kv_set("others", &ws.others_signature())?;
             Ok(())
         })();
@@ -222,7 +223,7 @@ impl Workspace {
         let v: serde_json::Value = match self.store.read(&p) {
             Ok(b) => serde_json::from_slice(&b).unwrap_or(serde_json::json!({})),
             Err(_) => {
-                let v = serde_json::json!({"format": FORMAT, "created": now_iso(), "order": []});
+                let v = serde_json::json!({"format": FORMAT, "created": now_iso(), "order": [], "listFormat": 2});
                 self.store
                     .write(&p, serde_json::to_string_pretty(&v).unwrap().as_bytes())?;
                 v
@@ -244,6 +245,58 @@ impl Workspace {
             })
             .unwrap_or_default();
         Ok(())
+    }
+
+    /// Once per folder: rewrites the lists that earlier versions wrote (letters, roman numerals,
+    /// space indentation) in the format Obsidian reads (see `lists`). The previous version of
+    /// each changed page is kept in its history. A page that cannot be changed now (e.g. a file
+    /// that is open in another program) is tried again the next time the folder is opened.
+    fn migrate_lists(&mut self) {
+        const KEY: &str = "listFormat";
+        const CURRENT: i64 = 2;
+        let p = format!("{APP_DIR}/vault.json");
+        let read = |ws: &Self| -> Option<serde_json::Value> {
+            ws.store
+                .read(&p)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+        };
+        let Some(v) = read(self) else { return };
+        if v.get(KEY).and_then(|f| f.as_i64()).unwrap_or(1) >= CURRENT {
+            return;
+        }
+        let mut ids: Vec<String> = self
+            .pages
+            .iter()
+            .filter(|(_, m)| m.broken.is_none())
+            .map(|(id, _)| id.clone())
+            .collect();
+        ids.sort();
+        let mut done = true;
+        for id in ids {
+            let Ok(mut doc) = self.read_doc(&id) else {
+                done = false;
+                continue;
+            };
+            let Some(body) = crate::lists::migrate(&doc.body) else {
+                continue;
+            };
+            doc.body = body;
+            if self
+                .write_page(&id, &doc.to_text(), "format", true)
+                .is_err()
+            {
+                done = false;
+            }
+        }
+        if done {
+            if let Some(mut v) = read(self) {
+                v[KEY] = serde_json::json!(CURRENT);
+                let _ = self
+                    .store
+                    .write(&p, serde_json::to_string_pretty(&v).unwrap().as_bytes());
+            }
+        }
     }
 
     fn save_root_order(&mut self) -> Result<()> {

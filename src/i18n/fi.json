@@ -45,7 +45,7 @@
   },
   "toolbar": {
     "label": "Muotoilu", "link": "Linkki", "tag": "Tagi", "list": "Lista", "bullet": "Luettelomerkit", "numbers": "Numerot",
-    "letters": "Kirjaimet", "roman": "Roomalaiset numerot", "outdent": "Ulonna (Shift+Tab)", "indent": "Sisennä (Tab)",
+    "outdent": "Ulonna (Shift+Tab)", "indent": "Sisennä (Tab)",
     "heading": "Otsikko", "h1": "Otsikko 1", "h2": "Otsikko 2", "h3": "Otsikko 3", "paragraph": "Tavallinen teksti",
     "bold": "Lihavointi", "italic": "Kursiivi", "strike": "Yliviivaus", "highlight": "Korostus", "table": "Taulukko",
     "task": "Tehtävä", "quote": "Lainaus", "code": "Koodi", "image": "Kuva", "drawing": "Piirros", "audio": "Ääni",

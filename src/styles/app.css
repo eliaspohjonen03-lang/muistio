@@ -143,8 +143,12 @@ pre.raw { white-space: pre-wrap; font: 13px/1.5 var(--mono); }
 .ed ul, .ed ol { padding-left: 24px; }
 .ed li > p { margin: 0; }
 .ed li > ul, .ed li > ol { margin: 0; }
-.ed ol[data-lt='a'] { list-style-type: lower-alpha; }
-.ed ol[data-lt='r'] { list-style-type: lower-roman; }
+/* nested numbered lists: 1. → a. → i. → 1. (the file has numbers, as Markdown has no other) */
+.ed ol ol { list-style-type: lower-alpha; }
+.ed ol ol ol { list-style-type: lower-roman; }
+.ed ol ol ol ol { list-style-type: decimal; }
+.ed ol ol ol ol ol { list-style-type: lower-alpha; }
+.ed ol ol ol ol ol ol { list-style-type: lower-roman; }
 .ed ul[data-type='taskList'] { list-style: none; padding-left: 4px; }
 .ed ul[data-type='taskList'] li { display: flex; gap: 8px; align-items: flex-start; }
 .ed ul[data-type='taskList'] li > label { margin-top: 2px; }

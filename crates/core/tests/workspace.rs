@@ -540,3 +540,30 @@ fn links_out_counts_each_link_in_the_text() {
     assert_eq!(t.ws.links_out_counted(&c), vec![(b.clone(), 3), (a.clone(), 1)]);
     assert_eq!(t.ws.links_out(&c), vec![b, a]);
 }
+
+#[test]
+fn lists_from_earlier_versions_are_rewritten_once_for_obsidian() {
+    let mut t = setup();
+    let old = "Ryhmät:\n\n1. Keittiö\n   a. Liesi\n   b. Pistorasiat\n2. Sauna\n  - Kiuas\n";
+    let id = t.ws.create("Sähkö", None, None, false, old).unwrap();
+    assert_eq!(body(&t, &id), old);
+    // a folder made by an earlier version has no list format in vault.json
+    let p = ".muistikartta/vault.json";
+    let mut v: serde_json::Value = serde_json::from_slice(&t.store.read(p).unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("listFormat");
+    t.store
+        .write(p, serde_json::to_string(&v).unwrap().as_bytes())
+        .unwrap();
+    reopen(&mut t);
+    assert_eq!(
+        body(&t, &id),
+        "Ryhmät:\n\n1. Keittiö\n\t1. Liesi\n\t2. Pistorasiat\n2. Sauna\n\t- Kiuas\n"
+    );
+    // the earlier text is in the page's history
+    assert!(!history::list(t.store.as_ref(), &id).is_empty());
+    // done once: a list written in the old way later (e.g. by hand) is left alone
+    let h = t.ws.pages[&id].hash.clone();
+    t.ws.save(&id, old, &h).unwrap();
+    reopen(&mut t);
+    assert_eq!(body(&t, &id), old);
+}

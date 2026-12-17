@@ -104,8 +104,6 @@
     "list": "List",
     "bullet": "Bullets",
     "numbers": "Numbers",
-    "letters": "Letters",
-    "roman": "Roman numerals",
     "outdent": "Outdent (Shift+Tab)",
     "indent": "Indent (Tab)",
     "heading": "Heading",

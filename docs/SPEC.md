@@ -110,7 +110,7 @@ Runko on CommonMark + GFM (taulukot, tehtävälistat, yliviivaus) sekä alla ole
 | Alaosio lohkona | `![[k7f3q2wzab\|Sähkösuunnitelma]]` omalla rivillään | Näkyy sivulla kappaleiden välissä. |
 | Alaosio tekstin sisällä | `![[k7f3q2wzab\|Sanasto]]` lauseen keskellä | Näkyy kehystettynä merkkinä. |
 | Tagi | `#sähkö` | Kirjaimet, numerot, \_ ja -. Rivin alun ` #  ` on otsikko, ei tagi. |
-| Listat | `-`, `1.`, `a.`, `i.` | Sisennys 2 välilyöntiä per taso. Listan tyyppi on ensimmäisen kohdan merkki. |
+| Listat | `-`, `1.` | Sisennys yksi sarkain per taso, kuten Obsidianissa. Numerolistat kirjoitetaan numeroina myös sisäkkäin. Aiempien versioiden `a.`- ja `i.`-listat luetaan ja muunnetaan numeroiksi. |
 | Liite | `![[_liitteet/k7f3q2wzab-kuva.jpg]]` | Polku suhteessa sivun kansioon. Liite on siinä kohdassa tekstiä, johon se lisättiin. |
 | Korostus | `==teksti==` |  |
 
@@ -200,7 +200,7 @@ Sivut luetaan ja muokataan samassa näkymässä: erillistä muokkausnäkymää e
 - Sivun nimi muokataan kaksoisklikkaamalla polkurivin nimeä tai yläpalkin nimeä. Enter siirtää kursorin tekstiin. Uusi sivu avautuu nimi valittuna.
 - Kun kirjoittaa `[[`, aukeaa sivuhaku: Enter valitsee, ja "+ Luo uusi sivu: X" luo sivun ylimmälle tasolle. `![[` avaa saman haun ja lisää tekstin sisäisen alaosion; uusi sivu luodaan tämän sivun alaosioksi. Kokonaan kirjoitettu `[[Nimi]]` muuttuu linkiksi ja `#sana` + välilyönti tagiksi.
 - Linkki sivuun, jota ei ole, näkyy himmeänä. Sen klikkaus luo sivun.
-- Työkalurivi: Linkki, Tagi, lista (• 1. a. i.), ⇤ ⇥, Otsikko (H1–H3), Lihavointi, Kursiivi, Yliviivaus, Korostus, Taulukko, Tehtävä, Lainaus, Koodi, Kuva, Piirros, Ääni, + Alaosio, Valinnasta alaosio, Valmis. Kapealla näytöllä rivi vierii vaakasuunnassa.
+- Työkalurivi: Linkki, Tagi, lista (• 1.), ⇤ ⇥, Otsikko (H1–H3), Lihavointi, Kursiivi, Yliviivaus, Korostus, Taulukko, Tehtävä, Lainaus, Koodi, Kuva, Piirros, Ääni, + Alaosio, Valinnasta alaosio, Valmis. Kapealla näytöllä rivi vierii vaakasuunnassa.
 
 ### Muotoilut ja pikanäppäimet
 
@@ -233,8 +233,9 @@ Pikanäppäimet noudattavat Windowsin käytäntöjä.
 
 ### Listat
 
-- Työkalurivin `•`, `1.`, `a.` ja `i.` tekevät kappaleesta listan tai vaihtavat listan merkin. Jokaisella sisennystasolla voi olla oma merkkinsä.
-- Sisennys: Tab ja Shift+Tab tai ⇥ ja ⇤. Sisennettäessä numerolistan alakohdat saavat kirjaimet, kirjainlistan alakohdat roomalaiset numerot ja niiden alakohdat taas numerot. Luettelomerkit pysyvät luettelomerkkeinä.
+- Työkalurivin `•` ja `1.` tekevät kappaleesta listan tai vaihtavat listan merkin. Jokaisella sisennystasolla voi olla oma merkkinsä.
+- Sisäkkäiset numerolistat näytetään järjestyksessä numerot, kirjaimet, roomalaiset numerot ja taas numerot. Tiedostoon ne kirjoitetaan numeroina, koska Markdownissa (ja Obsidianissa) ei ole kirjainlistoja.
+- Sisennys: Tab ja Shift+Tab tai ⇥ ja ⇤. Jos useampi kohta on maalattu, kaikki maalatut kohdat siirtyvät tason verran alakohtineen. Tab tavallisessa tekstissä tekee siitä luettelokohdan, listan perässä edellisen kohdan alakohdan. Koodilohkossa Tab kirjoittaa sarkaimen ja taulukossa siirtää soluun. Muokkauksen aikana Tab ei siirrä kohdistusta pois tekstistä; Esc lopettaa muokkauksen.
 - Enter tekee uuden kohdan. Enter tyhjässä kohdassa ulontaa tai lopettaa listan.
 
 ### Alaosiot sivulla

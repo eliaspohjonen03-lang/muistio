@@ -66,12 +66,15 @@ describe('markdown round-trip', () => {
     expect(sub.content!.length).toBe(2)
   })
 
-  it('parses custom list types', () => {
-    const { doc } = parseMarkdown('a. yksi\nb. kaksi\n', R)
-    expect(doc.content![0].type).toBe('orderedList')
-    expect(doc.content![0].attrs!.listType).toBe('a')
+  it('reads letter and roman lists written by earlier versions as numbered lists', () => {
+    const a = parseMarkdown('a. yksi\nb. kaksi\n', R).doc.content![0]
+    expect(a.type).toBe('orderedList')
+    expect(a.attrs!.start).toBe(1)
+    const c = parseMarkdown('c. kolme\n', R).doc.content![0]
+    expect(c.attrs!.start).toBe(3)
     const r = parseMarkdown('i. yksi\nii. kaksi\n', R).doc
-    expect(r.content![0].attrs!.listType).toBe('r')
+    expect(r.content![0].type).toBe('orderedList')
+    expect(serializeBlock(r.content![0], R)).toBe('1. yksi\n2. kaksi')
   })
 
   it('writes references with id and current title', () => {
@@ -108,29 +111,37 @@ describe('markdown round-trip', () => {
   })
 })
 
-describe('list output', () => {
-  it('indents nested lists under the item text', () => {
+describe('list output (Obsidian-compatible)', () => {
+  const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+  const li = (text: string, ...sub: PMNode[]): PMNode => ({ type: 'listItem', content: [p(text), ...sub] })
+
+  it('writes nested numbered lists with numbers, indented with a tab', () => {
+    const doc: PMNode = {
+      type: 'doc',
+      content: [{ type: 'orderedList', attrs: { start: 1 }, content: [li('eka', { type: 'orderedList', attrs: { start: 1 }, content: [li('ali', { type: 'orderedList', attrs: { start: 1 }, content: [li('syvä')] })] })] }],
+    }
+    const md = serializeMarkdown(doc, null)
+    expect(md).toBe('1. eka\n\t1. ali\n\t\t1. syvä\n')
+    const back = parseMarkdown(md).doc.content![0]
+    expect(back.content![0].content![1].type).toBe('orderedList')
+    expect(back.content![0].content![1].content![0].content![1].type).toBe('orderedList')
+  })
+
+  it('indents bullets and tasks with tabs, as Obsidian does', () => {
     const doc: PMNode = {
       type: 'doc',
       content: [
-        {
-          type: 'orderedList',
-          attrs: { listType: 'n', start: 1 },
-          content: [
-            {
-              type: 'listItem',
-              content: [
-                { type: 'paragraph', content: [{ type: 'text', text: 'eka' }] },
-                { type: 'orderedList', attrs: { listType: 'a', start: 1 }, content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ali' }] }] }] },
-              ],
-            },
-          ],
-        },
+        { type: 'bulletList', content: [li('yksi', { type: 'bulletList', content: [li('kaksi')] })] },
+        { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [p('tee'), { type: 'bulletList', content: [li('osa')] }] }] },
       ],
     }
+    expect(serializeMarkdown(doc, null)).toBe('- yksi\n\t- kaksi\n\n- [ ] tee\n\t- osa\n')
+  })
+
+  it('indents with spaces after a marker longer than a tab', () => {
+    const doc: PMNode = { type: 'doc', content: [{ type: 'orderedList', attrs: { start: 100 }, content: [li('sata', { type: 'bulletList', content: [li('ali')] })] }] }
     const md = serializeMarkdown(doc, null)
-    expect(md).toBe('1. eka\n   a. ali\n')
-    const back = parseMarkdown(md).doc.content![0]
-    expect(back.content![0].content![1].attrs!.listType).toBe('a')
+    expect(md).toBe('100. sata\n     - ali\n')
+    expect(parseMarkdown(md).doc.content![0].content![0].content![1].type).toBe('bulletList')
   })
 })

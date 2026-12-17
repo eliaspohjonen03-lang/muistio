@@ -10,6 +10,8 @@ import { ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeView, EditorView } from '@tiptap/pm/view'
 import { Plugin, TextSelection, NodeSelection, Selection } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
+import { sinkListItem as pmSink, liftListItem as pmLift } from '@tiptap/pm/schema-list'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { getState, subscribe } from '../state/store'
 import { G } from '../state/graph'
@@ -59,34 +61,26 @@ const MdAttrs = Extension.create({
   },
 })
 
-const NEXT_LT: Record<string, string> = { n: 'a', a: 'r', r: 'n' }
-
+/** Numbered lists: typing "1. " starts one. Nested numbered lists are shown with letters and roman numerals (app.css). */
 const MkOrderedList = OrderedList.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      listType: {
-        default: 'n',
-        parseHTML: (el) => el.getAttribute('data-lt') || 'n',
-        renderHTML: (a) => ({ 'data-lt': a.listType }),
-      },
       delim: { default: '.', rendered: false },
     }
   },
   addInputRules() {
-    const mk = (re: RegExp, lt: string) =>
+    return [
       new InputRule({
-        find: re,
+        find: /^(\d+)\.\s$/,
         handler: ({ state, range, match }) => {
           const tr = state.tr.delete(range.from, range.to)
-          const $s = tr.doc.resolve(range.from)
-          const r = $s.blockRange()
+          const r = tr.doc.resolve(range.from).blockRange()
           if (!r) return
-          const start = lt === 'n' ? parseInt(match[1], 10) || 1 : lt === 'a' ? match[1].charCodeAt(0) - 96 : 1
-          tr.wrap(r, [{ type: this.type, attrs: { listType: lt, start } }, { type: state.schema.nodes.listItem }])
+          tr.wrap(r, [{ type: this.type, attrs: { start: parseInt(match[1], 10) || 1 } }, { type: state.schema.nodes.listItem }])
         },
-      })
-    return [mk(/^(\d+)\.\s$/, 'n'), mk(/^([a-h])\.\s$/, 'a'), mk(/^(i)\.\s$/, 'r')]
+      }),
+    ]
   },
 })
 
@@ -109,32 +103,99 @@ export function joinPrevList(ed: Editor, item: string): boolean {
   return false
 }
 
-/** Tab/Shift-Tab in lists with the numbering cycle 1. → a. → i. → 1. */
+const listItemAt = (ed: Editor) => (ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null)
+
+const ITEMS = new Set(['listItem', 'taskItem'])
+
+/**
+ * Indents (dir 1) or outdents (dir -1) every list item whose text is in a selection over several
+ * items, each one level, with its subitems. An item whose parent item is selected moves along
+ * with it. `null` when the selection covers fewer than two items.
+ */
+function moveSelectedItems(ed: Editor, dir: 1 | -1): boolean | null {
+  const state = ed.state
+  const sel = state.selection
+  if (sel.empty) return null
+  const items: { pos: number; node: PMNode }[] = []
+  state.doc.nodesBetween(sel.from, sel.to, (node, pos) => {
+    if (!ITEMS.has(node.type.name) || !node.firstChild) return
+    const textFrom = pos + 2
+    const textTo = pos + 1 + node.firstChild.nodeSize
+    if (textTo >= sel.from && textFrom <= sel.to) items.push({ pos, node })
+  })
+  if (items.length < 2) return null
+  // the outermost selected items, in groups of consecutive items of one list
+  const top = items.filter((it) => !items.some((o) => o !== it && o.pos < it.pos && it.pos < o.pos + o.node.nodeSize))
+  const groups: (typeof top)[] = []
+  for (const it of top) {
+    const g = groups[groups.length - 1]
+    const last = g?.[g.length - 1]
+    if (last && last.pos + last.node.nodeSize === it.pos && last.node.type === it.node.type) g.push(it)
+    else groups.push([it])
+  }
+  // from the end, so the positions of the earlier groups stay valid
+  let cur: EditorState = state
+  const done: Transaction[] = []
+  for (const g of groups.reverse()) {
+    const a = g[0]
+    const b = g[g.length - 1]
+    const s = cur.apply(cur.tr.setSelection(TextSelection.create(cur.doc, a.pos + 2, b.pos + b.node.firstChild!.nodeSize)))
+    const cmd = (dir === 1 ? pmSink : pmLift)(a.node.type)
+    cmd(s, (tr) => {
+      done.push(tr)
+      cur = s.apply(tr)
+    })
+  }
+  if (!done.length) return true
+  const tr = state.tr
+  for (const t of done) for (const step of t.steps) tr.step(step)
+  tr.setSelection(TextSelection.between(tr.doc.resolve(tr.mapping.map(sel.from)), tr.doc.resolve(tr.mapping.map(sel.to))))
+  ed.view.dispatch(tr.scrollIntoView())
+  return true
+}
+
+/**
+ * Indents the text at the cursor (Tab, ⇥). Several selected list items all move one level deeper. A list item moves one level deeper. Plain text, which
+ * Markdown cannot indent as such, becomes a bullet: under the item above when a list is right
+ * above it, otherwise a list of its own. In a code block a tab character is typed.
+ */
+export function indent(ed: Editor): boolean {
+  if (ed.isActive('codeBlock')) return ed.commands.insertContent('\t')
+  const many = moveSelectedItems(ed, 1)
+  if (many !== null) return many
+  let item = listItemAt(ed)
+  if (!item) {
+    if (!ed.isActive('paragraph')) return true
+    if (!ed.chain().focus().toggleBulletList().run()) return true
+    item = 'listItem'
+  }
+  // the first item of a list right after another list: join the two lists, then indent under the last item of the list above
+  if (!ed.commands.sinkListItem(item) && joinPrevList(ed, item)) ed.commands.sinkListItem(item)
+  return true
+}
+
+/** Moves a list item, or all selected ones, one level out (Shift+Tab, ⇤); out of the outermost level it becomes plain text. */
+export function outdent(ed: Editor): boolean {
+  const many = moveSelectedItems(ed, -1)
+  if (many !== null) return many
+  const item = listItemAt(ed)
+  if (item) ed.commands.liftListItem(item)
+  return true
+}
+
+/**
+ * Tab and Shift+Tab indent and outdent while editing, so they no longer move the focus to the
+ * buttons after the page (Esc ends editing, after which Tab moves on as usual). In a table they
+ * move between the cells.
+ */
 const ListIndent = Extension.create({
   name: 'listIndent',
   priority: 200,
   addKeyboardShortcuts() {
-    const sink = (ed: Editor) => {
-      const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
-      if (!item) return false
-      if (!ed.commands.sinkListItem(item)) {
-        // the first item of a list right after another list (a blank line between them in the file):
-        // join the two lists, then indent under the last item of the list above
-        if (!joinPrevList(ed, item) || !ed.commands.sinkListItem(item)) return true
-      }
-      fixNested(ed)
-      return true
-    }
-    const lift = (ed: Editor) => {
-      const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
-      if (!item) return false
-      ed.commands.liftListItem(item)
-      return true
-    }
     // Backspace on an empty bullet removes just that bullet and continues at the end of the line above
     // (by default it would move the bullet outwards, taking the bullets after it along)
     const dropEmpty = (ed: Editor) => {
-      const item = ed.isActive('taskItem') ? 'taskItem' : ed.isActive('listItem') ? 'listItem' : null
+      const item = listItemAt(ed)
       const sel = ed.state.selection
       if (!item || !sel.empty) return false
       const $f = sel.$from
@@ -155,67 +216,23 @@ const ListIndent = Extension.create({
     }
     return {
       Backspace: ({ editor }) => dropEmpty(editor),
-      Tab: ({ editor }) => sink(editor),
-      'Shift-Tab': ({ editor }) => lift(editor),
+      Tab: ({ editor }) => !editor.isActive('table') && indent(editor),
+      'Shift-Tab': ({ editor }) => !editor.isActive('table') && outdent(editor),
     }
   },
 })
 
-export function fixNested(ed: Editor) {
+/** Makes the block at the cursor a bulleted or numbered list, or changes the innermost list it is in. */
+export function setListType(ed: Editor, lt: 'b' | 'n') {
   const { $from } = ed.state.selection
-  // innermost list and its parent list
-  let inner = -1
-  let outer = -1
-  for (let d = $from.depth; d > 0; d--) {
-    const n = $from.node(d)
-    if (n.type.name === 'orderedList' || n.type.name === 'bulletList') {
-      if (inner < 0) inner = d
-      else {
-        outer = d
-        break
-      }
-    }
+  let inner: string | null = null
+  for (let d = $from.depth; d > 0 && !inner; d--) {
+    const n = $from.node(d).type.name
+    if (n === 'orderedList' || n === 'bulletList' || n === 'taskList') inner = n
   }
-  if (inner < 0 || outer < 0) return
-  const iN = $from.node(inner)
-  const oN = $from.node(outer)
-  if (iN.type.name === 'orderedList' && oN.type.name === 'orderedList' && iN.attrs.listType === oN.attrs.listType) {
-    const pos = $from.before(inner)
-    ed.view.dispatch(ed.state.tr.setNodeMarkup(pos, undefined, { ...iN.attrs, listType: NEXT_LT[oN.attrs.listType] ?? 'n', start: 1 }))
-  }
-}
-
-/** Sets the list type of the list at the cursor (or wraps the block into one). */
-export function setListType(ed: Editor, lt: 'b' | 'n' | 'a' | 'r') {
-  const { $from } = ed.state.selection
-  let d = $from.depth
-  for (; d > 0; d--) {
-    const n = $from.node(d)
-    if (n.type.name === 'orderedList' || n.type.name === 'bulletList' || n.type.name === 'taskList') break
-  }
-  if (d <= 0) {
-    if (lt === 'b') ed.chain().focus().toggleBulletList().run()
-    else {
-      ed.chain().focus().toggleOrderedList().run()
-      setListType(ed, lt)
-    }
-    return
-  }
-  const node = $from.node(d)
-  const pos = $from.before(d)
-  if (lt === 'b') {
-    if (node.type.name !== 'bulletList') ed.chain().focus().toggleBulletList().run()
-    return
-  }
-  if (node.type.name === 'orderedList') {
-    ed.chain().focus().command(({ tr }) => {
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, listType: lt, start: 1 })
-      return true
-    }).run()
-  } else {
-    ed.chain().focus().toggleOrderedList().run()
-    setListType(ed, lt)
-  }
+  if (inner === (lt === 'b' ? 'bulletList' : 'orderedList')) return
+  if (lt === 'b') ed.chain().focus().toggleBulletList().run()
+  else ed.chain().focus().toggleOrderedList().run()
 }
 
 // ---------------------------------------------------------------- inline atoms
@@ -674,7 +691,6 @@ const ListJoin = Extension.create({
             if (!parent || index === 0 || !LISTS.has(n.type.name)) return
             const prev = parent.child(index - 1)
             if (prev.type !== n.type) return
-            if (n.type.name === 'orderedList' && prev.attrs.listType !== n.attrs.listType) return
             const r = back.mapResult(pos, 1)
             if (r.pos > oldDoc.content.size) return
             const $o = oldDoc.resolve(r.pos)

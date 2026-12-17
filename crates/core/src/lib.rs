@@ -7,6 +7,7 @@ pub mod frontmatter;
 pub mod history;
 pub mod id;
 pub mod index;
+pub mod lists;
 pub mod markup;
 pub mod names;
 pub mod sample;

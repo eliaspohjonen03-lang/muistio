@@ -63,30 +63,13 @@ function indentWidth(ws: string) {
   return c
 }
 
+/** Letters and roman numerals are read from files written by earlier versions of the app (and are written back as numbers). */
 function listTypeOf(marker: string, first: boolean): 'b' | 'n' | 'a' | 'r' {
   if (/^[-*+]$/.test(marker)) return 'b'
   if (/^\d/.test(marker)) return 'n'
   const m = marker.slice(0, -1)
   if (first) return m === 'i' || (m.length > 1 && /^[ivxlcdm]+$/.test(m)) ? 'r' : 'a'
   return m.length > 1 ? 'r' : 'a'
-}
-
-export function alpha(k: number) {
-  let s = ''
-  k++
-  while (k > 0) {
-    k--
-    s = String.fromCharCode(97 + (k % 26)) + s
-    k = Math.floor(k / 26)
-  }
-  return s
-}
-
-export function roman(n: number) {
-  const v: [number, string][] = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]
-  let s = ''
-  for (const [a, r] of v) while (n >= a) (s += r), (n -= a)
-  return s
 }
 
 function fromRoman(s: string) {
@@ -404,7 +387,7 @@ function buildLists(items: Item[], R: Resolver): PMNode[] {
     }
     if (isTask) return { type: 'taskList', content: listItems }
     if (lt === 'b') return { type: 'bulletList', attrs: { marker: first.marker }, content: listItems }
-    return { type: 'orderedList', attrs: { listType: lt, start: markerStart(first.marker, lt), delim: first.marker.slice(-1) }, content: listItems }
+    return { type: 'orderedList', attrs: { start: markerStart(first.marker, lt), delim: first.marker.slice(-1) }, content: listItems }
   }
   const out: PMNode[] = []
   while (i < items.length) out.push(build(items[i].indent))
@@ -704,20 +687,32 @@ export function serializeInline(nodes: PMNode[] | undefined, R: Resolver = nullR
   return out
 }
 
+/**
+ * Where an item's nested content starts: one tab deeper, as Obsidian writes it. A tab reaches
+ * column 4, past the text of markers up to three characters ("-", "1.", "10."); after a longer
+ * marker the content is indented with spaces to where the item text starts (CommonMark).
+ */
+export function childIndent(ind: string, marker: string): string {
+  return ind + (marker.length <= 3 ? '\t' : ' '.repeat(marker.length + 1))
+}
+
+/**
+ * Lists are written as CommonMark, which Obsidian and other Markdown apps read: bullets and
+ * numbers only (letters and roman numerals are how nested numbered lists are shown, not written),
+ * nested levels indented with tabs.
+ */
 function serializeList(node: PMNode, ind: string, R: Resolver): string {
   const lines: string[] = []
-  const lt = node.type === 'orderedList' ? node.attrs?.listType ?? 'n' : 'b'
-  const delim = node.attrs?.delim ?? '.'
+  const delim = node.attrs?.delim === ')' ? ')' : '.'
   let k = Math.max(1, node.attrs?.start ?? 1)
   for (const item of node.content ?? []) {
     const [first, ...rest] = item.content ?? []
     let marker: string
     if (node.type === 'taskList') marker = `- [${item.attrs?.checked ? 'x' : ' '}]`
     else if (node.type === 'bulletList') marker = node.attrs?.marker && /^[-*+]$/.test(node.attrs.marker) ? node.attrs.marker : '-'
-    else marker = (lt === 'n' ? String(k) : lt === 'a' ? alpha(k - 1) : roman(k)) + delim
+    else marker = String(k) + delim
     k++
-    // nested content starts where the item text starts (CommonMark)
-    const sub = ind + ' '.repeat((node.type === 'taskList' ? 1 : marker.length) + 1)
+    const sub = childIndent(ind, node.type === 'taskList' ? '-' : marker)
     let text = first && first.type === 'paragraph' ? serializeInline(first.content, R) : ''
     text = text.replace(/\n/g, '\n' + sub)
     lines.push(text ? `${ind}${marker} ${text}` : `${ind}${marker}`)

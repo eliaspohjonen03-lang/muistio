@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react'
 import { useT } from '../i18n'
 import { useActive } from './registry'
-import { setListType, fixNested, joinPrevList } from './extensions'
+import { setListType, indent, outdent } from './extensions'
 
 /** The fixed formatting row shown at the top of a pane while its page is edited. */
 export function Toolbar({ paneKey }: { paneKey: number }) {
@@ -20,8 +20,6 @@ export function Toolbar({ paneKey }: { paneKey: number }) {
   const a = entry.actions
   const c = () => ed.chain().focus()
   const inTable = ed.isActive('table')
-  const ol = ed.isActive('orderedList')
-  const lt = ol ? ed.getAttributes('orderedList').listType : null
   const B = ({ k, on, run, label, cls }: { k: string; on?: boolean; run: () => void; label?: string; cls?: string }) => (
     <button
       type="button"
@@ -36,26 +34,17 @@ export function Toolbar({ paneKey }: { paneKey: number }) {
       {label ?? t(k)}
     </button>
   )
-  const item = ed.isActive('taskItem') ? 'taskItem' : 'listItem'
   return (
     <div className="etb" role="toolbar" aria-label={t('toolbar.label')}>
       <B k="toolbar.link" run={() => a.pick('link')} label={'[[ ' + t('toolbar.link')} />
       <B k="toolbar.tag" run={() => a.tag()} label={'# ' + t('toolbar.tag')} />
       <span className="grp" role="group" aria-label={t('toolbar.list')}>
         <B k="toolbar.bullet" label="•" on={ed.isActive('bulletList')} run={() => setListType(ed, 'b')} />
-        <B k="toolbar.numbers" label="1." on={ol && lt === 'n'} run={() => setListType(ed, 'n')} />
-        <B k="toolbar.letters" label="a." on={ol && lt === 'a'} run={() => setListType(ed, 'a')} />
-        <B k="toolbar.roman" label="i." on={ol && lt === 'r'} run={() => setListType(ed, 'r')} />
+        <B k="toolbar.numbers" label="1." on={ed.isActive('orderedList')} run={() => setListType(ed, 'n')} />
       </span>
       <span className="grp" role="group">
-        <B k="toolbar.outdent" label="⇤" run={() => c().liftListItem(item).run()} />
-        <B
-          k="toolbar.indent"
-          label="⇥"
-          run={() => {
-            if (c().sinkListItem(item).run() || (joinPrevList(ed, item) && c().sinkListItem(item).run())) fixNested(ed)
-          }}
-        />
+        <B k="toolbar.outdent" label="⇤" run={() => outdent(ed)} />
+        <B k="toolbar.indent" label="⇥" run={() => indent(ed)} />
       </span>
       <span className="grp" role="group" aria-label={t('toolbar.heading')}>
         <B k="toolbar.h1" label="H1" on={ed.isActive('heading', { level: 1 })} run={() => c().toggleHeading({ level: 1 }).run()} />

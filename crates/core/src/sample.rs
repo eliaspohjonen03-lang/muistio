@@ -12,7 +12,7 @@ use std::collections::HashMap;
 const PAGES: &[(&str, &str, &str)] = &[
     ("Projektit", "", "Käynnissä olevat projektit. Avaa alaosiot nähdäksesi tilanteen."),
     ("Mökkiremontti", "Projektit", "Kesän 2027 iso remontti #mökki. Rahoitus on laskettu sivulla [[Budjetti 2027]] ja töiden järjestys sivulla [[Aikataulu]].\n\n![[Sähkösuunnitelma]]\n\nSähköurakoitsijan kanssa sovittu käynti, ks. [[2026-12-01]]. Materiaalit tilataan maaliskuussa.\n\n![[Materiaalit]]\n\n![[Aikataulu]]\n\nRahoituksen yksityiskohdat ovat talousbudjetissa:\n\n![[Budjetti 2027]]\n"),
-    ("Sähkösuunnitelma", "Mökkiremontti", "Uusi ryhmäkeskus ja kuusi ryhmää #sähkö. Kustannusarvio on siirretty sivulle [[Budjetti 2027]]. Kaapelit listattu sivulla [[Materiaalit]].\n\n1. Keittiö: 2 ryhmää\n  a. Liesi\n  b. Pistorasiat\n2. Sauna: oma ryhmä\n3. Ulkopistorasiat terassille\n  - Liiketunnistin\n"),
+    ("Sähkösuunnitelma", "Mökkiremontti", "Uusi ryhmäkeskus ja kuusi ryhmää #sähkö. Kustannusarvio on siirretty sivulle [[Budjetti 2027]]. Kaapelit listattu sivulla [[Materiaalit]].\n\n1. Keittiö: 2 ryhmää\n\t1. Liesi\n\t2. Pistorasiat\n2. Sauna: oma ryhmä\n3. Ulkopistorasiat terassille\n\t- Liiketunnistin\n"),
     ("Materiaalit", "Mökkiremontti", "Terassilaudat ja kaapelit. Hintavertailu kolmesta liikkeestä #hankinnat.\n\n| Tuote | Määrä | Hinta |\n| --- | --- | --- |\n| Terassilauta 28x120 | 140 m | 420 € |\n| MMJ 3x2,5 | 50 m | 95 € |\n\n- [x] Pyydä tarjous\n- [ ] Tilaa kaapelit\n"),
     ("Aikataulu", "Mökkiremontti", "Toukokuu: purku. Kesäkuu: [[Sähkösuunnitelma]] toteutetaan urakoitsijan kanssa. Heinäkuu: terassi.\n"),
     ("Kotisivu-uudistus", "Projektit", "Oman kotisivun uusi rakenne ja ilme #web.\n\n![[Sivuston rakenne]]\n\n![[Visuaalinen ilme]]\n"),
