@@ -6,7 +6,7 @@ import { api, type Hit } from '../api'
 import { useStore, setState } from '../state/store'
 import { G } from '../state/graph'
 import { useT } from '../i18n'
-import { openOnly } from '../state/actions'
+import { openOnly, openFrom } from '../state/actions'
 import { setDesk } from '../state/desk'
 import { HELP, Snip, reasonText } from '../views/SearchView'
 
@@ -44,7 +44,8 @@ export function DeskSearch() {
   const caret = useRef<number | null>(null)
 
   useEffect(() => {
-    inp.current?.focus()
+    // no scrolling to the field: the title row sticks to the top of the page instead
+    inp.current?.focus({ preventScroll: true })
     inp.current?.select()
     const away = (e: PointerEvent) => {
       const el = e.target as HTMLElement
@@ -82,7 +83,7 @@ export function DeskSearch() {
   useLayoutEffect(() => {
     const el = inp.current
     if (caret.current === null || !el) return
-    el.focus()
+    el.focus({ preventScroll: true })
     el.setSelectionRange(caret.current, caret.current)
     caret.current = null
   }, [query])
@@ -93,8 +94,9 @@ export function DeskSearch() {
     setHelp(false)
     setState({ query: q })
   }
-  const open = (id: string) => {
-    openOnly(id)
+  const open = (id: string, beside = false) => {
+    if (beside) openFrom(0, id, null)
+    else openOnly(id)
     setState({ query: '' })
     setDesk({ search: false })
   }
@@ -127,7 +129,7 @@ export function DeskSearch() {
           else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             setSel((i) => Math.max(0, Math.min(ids.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
-          } else if (e.key === 'Enter' && ids[sel]) open(ids[sel])
+          } else if (e.key === 'Enter' && ids[sel]) open(ids[sel], e.shiftKey || e.ctrlKey || e.metaKey)
         }}
       />
       <button className={'ib dshelp' + (help ? ' on' : '')} title={t('desk.searchHelp')} aria-label={t('desk.searchHelp')} aria-pressed={help} onClick={() => setHelp((v) => !v)}>
@@ -162,7 +164,8 @@ export function DeskSearch() {
             {ids.map((id, i) => {
               const h = res?.hits[i]
               return (
-                <button key={id} role="option" aria-selected={i === sel} className={'dhit' + (i === sel ? ' sel' : '')} onMouseMove={() => setSel(i)} onClick={() => open(id)}>
+                <div key={id} role="none" className={'drow' + (i === sel ? ' sel' : '')} onMouseMove={() => setSel(i)}>
+                <button role="option" aria-selected={i === sel} className="dhit" onClick={(e) => open(id, e.shiftKey || e.ctrlKey || e.metaKey)}>
                   {(h ? h.path.length > 0 : g.path(id).length > 0) && <div className="note-s">{h ? h.path.join(' › ') : pathOf(id)}</div>}
                   <b>
                     <span className="dot" style={{ background: g.has(id) ? g.color(id) : 'var(--mut)', marginRight: 8 }} />
@@ -182,6 +185,11 @@ export function DeskSearch() {
                     </div>
                   )}
                 </button>
+                {/* for the mouse; on the keyboard Shift+Enter does the same */}
+                <button className="dbeside" tabIndex={-1} aria-hidden="true" title={t('pages.openBeside') + ' (Shift+Enter)'} onClick={() => open(id, true)}>
+                  {t('pages.openBeside')}
+                </button>
+                </div>
               )
             })}
             {res && !res.hits.length && <div className="note-s dstat">{t('picker.noHits')}</div>}

@@ -355,6 +355,8 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
   const conn = g.links(id).length + g.backlinks(id).length + g.parents(id).length
   // the subpage being written in (cursor inside an embedded subpage of this page)
   const act = useActive(pane.key)
+  // desktop search open in this title row: the row sticks to the top, the text stays where it is
+  const searching = useStore((s) => desk && !!tools && s.desk.search)
   /** the pane's open path that ends at subpage `sid` (to keep it open after a change) */
   const subPath = (sid: string) => pane.open.find((x) => x.endsWith('/' + sid)) ?? null
   const subTarget = act && act.nested && act.id !== id && g.has(act.id) && !act.editor.isDestroyed && act.editor.isEditable ? act : null
@@ -363,7 +365,7 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
       <EdCtx.Provider value={{ paneIndex: k, paneKey: pane.key, path: id, pageId: id }}>
         <div className="ps">
           {!desk && <Toolbar paneKey={pane.key} />}
-          <div className={'phead' + (desk ? ' dphead' : '')}>
+          <div className={'phead' + (desk ? ' dphead' : '') + (searching ? ' searching' : '')}>
             <div className="crumb">
               {path.map((a, i) => (
                 <span key={a} className={'cs-wrap' + (i === path.length - 1 ? ' lastc' : '')}>

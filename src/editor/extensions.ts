@@ -8,6 +8,7 @@ import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table
 import { Placeholder } from '@tiptap/extensions'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeView, EditorView } from '@tiptap/pm/view'
+import { RuleSnap } from './rules'
 import { Plugin, TextSelection, NodeSelection, Selection } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 import { sinkListItem as pmSink, liftListItem as pmLift } from '@tiptap/pm/schema-list'
@@ -797,5 +798,6 @@ export function buildExtensions(hooks: () => EdHooks | null, placeholder: () => 
     RawBlock,
     GapWrite,
     ListJoin,
+    RuleSnap,
   ]
 }
