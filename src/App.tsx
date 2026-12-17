@@ -14,6 +14,7 @@ import { install } from './state/updates'
 import { G } from './state/graph'
 import { isTauri } from './api'
 import { DeskSide, DeskWork, deskFollow } from './views/Desk'
+import { Tour } from './tour/Tour'
 import { setDesk, reveal } from './state/desk'
 
 const MapView = lazy(() => import('./views/MapView'))
@@ -203,6 +204,7 @@ export function App() {
         <UpdateBanner />
         <Modals />
         <Toasts />
+        <Tour />
       </>
     )
 
@@ -211,6 +213,7 @@ export function App() {
       <UpdateBanner />
       <Modals />
       <Toasts />
+      <Tour />
     </>
   )
 

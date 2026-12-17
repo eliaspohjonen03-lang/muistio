@@ -1077,7 +1077,7 @@ export default function MapView() {
             <button aria-label={t('map.zoomOut')} title={t('map.zoomOut')} onClick={() => zoomAt(size().w / 2, size().h / 2, 1 / 1.3)}>
               −
             </button>
-            <button aria-label={t('map.center')} title={t('map.center')} onClick={fit}>
+            <button data-k="map.center" aria-label={t('map.center')} title={t('map.center')} onClick={fit}>
               ◎
             </button>
           </div>

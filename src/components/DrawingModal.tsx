@@ -97,7 +97,7 @@ export default function DrawingModal({ m }: { m: M }) {
         <button className="btn ghost" onClick={() => m.resolve(null)}>
           {t('common.cancel')}
         </button>
-        <button className="btn" onClick={save} disabled={busy || !xapi}>
+        <button data-k="drawing.save" className="btn" onClick={save} disabled={busy || !xapi}>
           {m.path ? t('attach.saveDrawing') : t('attach.insert')}
         </button>
       </div>

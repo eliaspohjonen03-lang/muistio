@@ -111,7 +111,7 @@ mark, .hl { background: var(--mark); color: inherit; border-radius: 3px; }
 :root[data-theme='dark'] .pane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 70%, transparent), 0 0 22px color-mix(in srgb, var(--pc) 35%, transparent); border-top-width: 3px; }
 :root[data-theme='light'] .pane { border-radius: 4px 10px 0 0; }
 .ps { flex: 1 1 0; overflow-y: auto; padding: 18px 26px 60px; position: relative; }
-:root[data-theme='light'] .ps { line-height: 32px; padding-left: 76px; background-image: linear-gradient(90deg, transparent 0 58px, var(--margin) 58px 60px, transparent 60px), repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); background-attachment: local; }
+:root[data-theme='light'] .ps { line-height: 32px; padding-left: 76px; background-image: linear-gradient(90deg, transparent 0 58px, var(--margin) 58px 60px, transparent 60px), repeating-linear-gradient(to bottom, transparent 0 22px, var(--rule) 22px 23px, transparent 23px 32px); background-position: 0 0, 0 var(--rule-y, 0px); background-attachment: local; }
 :root[data-theme='light'] .pane::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 26px; z-index: 2; pointer-events: none; background: radial-gradient(circle at 19px 16px, var(--hole) 0 4px, transparent 4.5px) 0 0 / 26px 32px repeat-y, repeating-linear-gradient(to bottom, transparent 0 13px, #c3c7cd 13px 15px, #7d838b 15px 18px, transparent 18px 32px) 0 0 / 19px 100% no-repeat; }
 .spine { flex: none; width: 44px; writing-mode: vertical-rl; background: var(--bg); border: 0; border-radius: 10px 10px 0 0; cursor: pointer; font: 600 14px var(--fb); color: var(--ink); padding: 14px 0; box-shadow: 0 2px 10px #0002; text-align: start; overflow: hidden; white-space: nowrap; border-top: 5px solid var(--pc); }
 .conn-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
@@ -147,7 +147,11 @@ pre.raw { white-space: pre-wrap; font: 13px/1.5 var(--mono); }
 :root[data-theme='light'] .ed .ProseMirror > h1 { padding-top: 24px; line-height: 40px; }
 :root[data-theme='light'] .ed .ProseMirror > h2 { padding-top: 28px; line-height: 36px; }
 :root[data-theme='light'] .ed blockquote > * { margin: 0; }
-:root[data-theme='light'] .sub { line-height: 32px; }
+:root[data-theme='light'] .sub { line-height: 32px; margin: 0; }
+/* a subpage's name row is one line, and its text starts on the next (src/editor/rules.ts keeps the rest in step) */
+:root[data-theme='light'] .subh { min-height: 32px; height: 32px; flex-wrap: nowrap; }
+:root[data-theme='light'] .subh :is(button, .ib, .tg) { max-height: 32px; }
+:root[data-theme='light'] .subb { padding: 0 0 0 18px; }
 .ed h1, .ed h2, .ed h3, .ed h4, .ed h5, .ed h6 { font-family: var(--fh); line-height: 1.2; }
 .ed h1 { font-size: 30px; } .ed h2 { font-size: 24px; } .ed h3 { font-size: 20px; } .ed h4, .ed h5, .ed h6 { font-size: 17px; }
 :root[data-theme='light'] .ed h1, :root[data-theme='light'] .ed h2 { line-height: 64px; margin: 0; }
@@ -379,7 +383,7 @@ a.ich::before { content: '▸ '; color: var(--bc); }
   .panes { inset: 0; gap: 0; padding: 0; }
   .pane { border-radius: 0; box-shadow: none; }
   .ps { padding: 10px 16px 90px; }
-  :root[data-theme='light'] .ps { padding-left: 48px; background-image: linear-gradient(90deg, transparent 0 36px, var(--margin) 36px 38px, transparent 38px), repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
+  :root[data-theme='light'] .ps { padding-left: 48px; background-image: linear-gradient(90deg, transparent 0 36px, var(--margin) 36px 38px, transparent 38px), repeating-linear-gradient(to bottom, transparent 0 22px, var(--rule) 22px 23px, transparent 23px 32px); }
   :root[data-theme='light'] .pane::before { width: 22px; }
   .etb { margin: 0 -16px 10px; top: -10px; padding: 6px 10px; }
   :root[data-theme='light'] .etb { margin-left: -48px; padding-left: 44px; }
@@ -573,3 +577,33 @@ body.resizing .dside { transition: none; }
 /* renaming a subpage in its header: the outer editor has the subpage block selected (hidden selection), keep the caret and highlight */
 .ProseMirror-hideselection .subt-ed, .ProseMirror-hideselection .subt-ed * { caret-color: var(--ink); }
 .ProseMirror-hideselection .subt-ed::selection, .ProseMirror-hideselection .subt-ed *::selection { background: color-mix(in srgb, var(--link) 35%, transparent); }
+
+/* The tour: its pointer, caption and controls over the real app (src/tour) */
+.tour-cur { position: fixed; z-index: 1000; width: 0; height: 0; pointer-events: none; transition: left .6s cubic-bezier(.45, 0, .2, 1), top .6s cubic-bezier(.45, 0, .2, 1); }
+.tour-cur svg { position: absolute; left: -3px; top: -2px; filter: drop-shadow(0 2px 3px #0006); transition: transform .12s; transform-origin: 3px 2px; }
+.tour-rip { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--link); animation: tour-rip .55s ease-out forwards; }
+@keyframes tour-rip { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.4); opacity: 0 } }
+.tour-dim { position: fixed; inset: 0; z-index: 998; background: #0006; }
+.tour-card { position: fixed; z-index: 999; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px 20px 14px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 48px #0007; line-height: 1.45; }
+.tour-card.done { bottom: auto; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); }
+.tour-card h2 { margin: 2px 0 4px; font: 700 21px var(--fh); }
+.tour-card p { margin: 0; color: var(--mut); }
+.tour-n { font-size: 12.5px; font-weight: 700; color: var(--mut); }
+.tour-dots { float: right; display: flex; gap: 6px; padding-top: 4px; }
+.tour-dots span { width: 9px; height: 9px; border-radius: 99px; background: var(--line); transition: width .3s, background .3s; }
+.tour-dots .past { background: var(--mut); }
+.tour-dots .on { width: 24px; background: var(--link); }
+.tour-acts { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.tour-acts .btn { width: auto; }
+@media (prefers-reduced-motion: reduce) { .tour-cur, .tour-cur svg, .tour-dots span { transition: none; } .tour-rip { animation: none; opacity: 0; } }
+
+/* First run (Welcome): the look with a page shown in it, then the folder */
+.welcome.wide { max-width: 760px; }
+.wlooks, .wchoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; margin: 18px 0; }
+.wlook, .wchoice { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: start; padding: 14px 16px; min-height: 44px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+.wlook b, .wchoice b { font: 700 18px var(--fh); }
+.wlook:hover, .wchoice:hover { border-color: color-mix(in srgb, var(--link) 50%, var(--line)); }
+.wlook.on { border-color: var(--link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 22%, transparent); }
+.wsample { pointer-events: none; user-select: none; height: 280px; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 18px; display: flex; }
+.wsample .pane { flex: 1; min-width: 0; position: relative; }
+.wsample .ps { height: 100%; overflow: hidden; }

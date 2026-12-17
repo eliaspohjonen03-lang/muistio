@@ -97,6 +97,11 @@ impl Api {
 
     /// Opens a vault folder (creating it if needed) and starts watching it.
     pub fn open_vault(self: &Arc<Self>, path: &Path) -> Result<Value, String> {
+        self.open_vault_as(path, true)
+    }
+
+    /// `remember`: false for the tour's own folder, which is never the one opened at the next start.
+    fn open_vault_as(self: &Arc<Self>, path: &Path, remember: bool) -> Result<Value, String> {
         let store = Arc::new(FsVaultStore::new(path).map_err(err)?);
         let ipath = self.index_path(path);
         // the index is only a cache: if it cannot be opened, start a new one
@@ -122,7 +127,7 @@ impl Api {
         let n = ws.pages.len();
         let problems = ws.open_problems.clone();
         *lock(&self.ws) = Some(ws);
-        {
+        if remember {
             let mut s = lock(&self.settings);
             s.vault = Some(path.to_string_lossy().into_owned());
             let _ = self.settings_store.save(&s);
@@ -207,6 +212,27 @@ impl Api {
                     Some(p) if Path::new(&p).is_dir() => self.open_vault(Path::new(&p)),
                     _ => Ok(Value::Null),
                 }
+            }
+            // The tour runs in a folder of its own under the app's data folder, made new each time;
+            // the user's folder stays the remembered one and is opened again by tour_end.
+            "tour_start" => {
+                let dir = self.data_dir.join("tour");
+                let _ = std::fs::remove_dir_all(&dir);
+                std::fs::create_dir_all(&dir).map_err(err)?;
+                self.open_vault_as(&dir, false)
+            }
+            "tour_end" => {
+                let last = lock(&self.settings).vault.clone();
+                let r = match last {
+                    Some(p) if Path::new(&p).is_dir() => self.open_vault(Path::new(&p))?,
+                    _ => {
+                        *lock(&self.watch) = None;
+                        *lock(&self.ws) = None;
+                        Value::Null
+                    }
+                };
+                let _ = std::fs::remove_dir_all(self.data_dir.join("tour"));
+                Ok(r)
             }
             "vault_create_example" => {
                 let p = arg(&a, "path")?;

@@ -99,6 +99,10 @@ export const api = {
   openVault: (path: string) => call<{ pages: number; root: string; problems?: string[] }>('vault_open', { path }),
   openLast: () => call<{ pages: number; root: string; problems?: string[] } | null>('vault_open_last'),
   createExample: (path: string) => call('vault_create_example', { path }),
+  /** The tour's own folder with a few pages; the user's folder stays the remembered one. */
+  tourStart: () => call<{ pages: number; root: string }>('tour_start'),
+  /** Back to the user's folder (null if there is none); the tour's folder is removed. */
+  tourEnd: () => call<{ pages: number; root: string } | null>('tour_end'),
   graph: () => call<Graph>('graph'),
   page: (id: string) => call<PageData>('page_get', { id }),
   save: (id: string, body: string, baseHash: string, baseBody?: string) =>

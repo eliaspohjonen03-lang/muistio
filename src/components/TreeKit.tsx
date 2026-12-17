@@ -204,7 +204,7 @@ export function RowMenu({ m, onClose, extra = [] }: { m: MenuState; onClose: () 
         {t('common.open')}
       </button>
       {getState().panes.length > 0 && (
-        <button role="menuitem" onClick={run(() => openFrom(getState().panes.length - 1, m.id, null))}>
+        <button role="menuitem" data-k="openBeside" onClick={run(() => openFrom(getState().panes.length - 1, m.id, null))}>
           {t('pages.openBeside')}
         </button>
       )}

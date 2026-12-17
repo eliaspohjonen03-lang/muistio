@@ -61,6 +61,7 @@ function MenuButton({ k, label, items, on }: { k: string; label: string; items: 
         ref={btn}
         type="button"
         className={'mb' + (on ? ' on' : '')}
+        data-k={k}
         title={t(k)}
         // the visible text must be part of the name
         aria-label={label === t(k) ? label : `${label} ${t(k)}`}
@@ -85,6 +86,7 @@ function MenuButton({ k, label, items, on }: { k: string; label: string; items: 
             {items.map((x) => (
               <button
                 key={x.k}
+                data-k={x.k}
                 type="button"
                 role="menuitemcheckbox"
                 aria-checked={!!x.on}
@@ -125,6 +127,7 @@ export function Toolbar({ paneKey }: { paneKey: number }) {
     <button
       type="button"
       className={(on ? 'on ' : '') + (cls ?? '')}
+      data-k={k}
       title={t(k)}
       // the visible text must be part of the name (e.g. "1. Numbers")
       aria-label={label && label !== t(k) ? `${label} ${t(k)}` : t(k)}
