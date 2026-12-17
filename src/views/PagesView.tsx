@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react
 import { useStore, setState, getState, type Pane } from '../state/store'
 import { G, PALETTE } from '../state/graph'
 import { useT } from '../i18n'
-import { openFrom, openOnly, closePane, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt, updatePane } from '../state/actions'
+import { openFrom, openOnly, closePane, openAllSubs, renamePage, newSubpage, newAt, reloadGraph, deletePage, t as tt, setView, movePage, dropTargetAt, updatePane } from '../state/actions'
 import { setOutsideDrop, setIntoDrop } from '../editor/drag'
 import { flatten, gapTarget, startRowDrag, clickSuppressed, longPress, RowMenu, type MenuState } from '../components/TreeKit'
 import { open as openModal, anyOpen } from '../state/modals'
 import { api, reveal, isTauri, type PageData } from '../api'
 import { PageEditor } from '../editor/PageEditor'
 import { SubRow } from '../editor/nodeviews'
+import { Icon } from '../components/Icon'
 import { Toolbar } from '../editor/Toolbar'
 import { setDesk, reveal as showPane } from '../state/desk'
 import { EdCtx, flushPage, getActive, useActive, type Entry } from '../editor/registry'
@@ -382,6 +383,17 @@ export function PaneView({ pane, k, color, narrow, desk = false, tools }: { pane
               {t('pages.connections')} {conn}
             </button>
             {desk && <span className="grow" />}
+            {/* the first pane has these in the notes pane's own tools */}
+            {desk && k > 0 && g.kids(id).length > 0 && (
+              <>
+                <button className="ib dt" title={t('pages.expandAll')} aria-label={t('pages.expandAll')} onClick={() => openAllSubs(pane.key, '', true)}>
+                  <Icon n="expand" />
+                </button>
+                <button className="ib dt" title={t('pages.collapseAll')} aria-label={t('pages.collapseAll')} onClick={() => openAllSubs(pane.key, '', false)}>
+                  <Icon n="collapse" />
+                </button>
+              </>
+            )}
             {n > 1 && !(desk && k === 0) && (
               <button className="ib hide-phone" aria-label={t('pages.closePage')} title={t('pages.closePage')} onClick={() => closePane(k)}>
                 ×

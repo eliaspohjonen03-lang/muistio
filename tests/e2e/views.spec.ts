@@ -284,3 +284,19 @@ test('the tree edge and the line between notes and map can be dragged, and are r
   await page.locator('.dtreesplit').dblclick()
   await expect.poll(async () => (await page.locator('.dside').boundingBox())!.width).toBeLessThan(w0 + 3)
 })
+
+test('a page opened beside has its own expand all and collapse all', async ({ app: page }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 })
+  await show(page, 'pages')
+  await openPage(page, 'Projektit')
+  const pane = (i: number) => page.locator('.pane').nth(i)
+  await pane(0).locator('.sub', { hasText: 'Mökkiremontti' }).first().locator('.subh button').last().click()
+  await expect(page.locator('.pane')).toHaveCount(2)
+  await expect(pane(1)).not.toContainText('Uusi ryhmäkeskus')
+  await pane(1).locator('.phead').getByRole('button', { name: 'Expand all' }).click()
+  await expect(pane(1)).toContainText('Uusi ryhmäkeskus')
+  // the first page stays as it was
+  await expect(pane(0)).not.toContainText('Uusi ryhmäkeskus')
+  await pane(1).locator('.phead').getByRole('button', { name: 'Collapse all' }).click()
+  await expect(pane(1)).not.toContainText('Uusi ryhmäkeskus')
+})
